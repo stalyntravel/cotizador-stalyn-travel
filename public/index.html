@@ -37,7 +37,9 @@ async function enterApp(){const {data:{user}}=await supabase.auth.getUser();if(!
     ' | Código: '+(error?.code || 'sin código'),
     'error'
   );
-};return}currentProfile=profile;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('who').textContent=(profile.full_name||user.email)+' · '+(profile.role==='admin'?'Administrador':'Vendedor');$('usersNav').classList.toggle('hidden',profile.role!=='admin');await loadHistory()}
+  return;
+}
+currentProfile=profile;rentProfile=profile;$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('who').textContent=(profile.full_name||user.email)+' · '+(profile.role==='admin'?'Administrador':'Vendedor');$('usersNav').classList.toggle('hidden',profile.role!=='admin');await loadHistory()}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!supabase)return;const {error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value,password:$('loginPassword').value});if(error)show($('loginMsg'),error.message,'error');else await enterApp()});
 $('logoutBtn').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 supabase?.auth.onAuthStateChange((_event,session)=>{if(session&&!currentUser)setTimeout(enterApp,0)});
