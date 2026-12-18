@@ -722,17 +722,61 @@ $('userForm').addEventListener('submit',async e=>{
 let latestReservationText='';
 let latestReservation=null;
 
-function setField(form,name,value){const el=form.elements.namedItem(name);if(el&&value)el.value=value;}
-function guessReservationFields(text){
-  const clean=text.replace(/\r/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n');
-  const pnr=(clean.match(/(?:c[oó]d(?:igo)?\.?\s*(?:de\s*)?reserva|reservation\s*code|booking\s*reference|localizador|record\s*locator|PNR)\s*[:#-]?\s*([A-Z0-9]{5,8})/i)||[])[1]
-    ||(clean.match(/\b[A-Z0-9]{6}\b/)||[])[0]||'';
+function setField(form,name,value){
+  const el=form.elements.namedItem(name);
+  if(el && value) el.value=value;
+}
+function guessReservationFields(rawText){
+  const clean=String(rawText||'').replace(/\r/g,' ').replace(/[ \t]+/g,' ').replace(/\s+/g,' ').trim();
+  const upper=clean.toUpperCase();
+  const lines=String(rawText||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+
+  const pnr=(clean.match(/(?:c[oó]d(?:igo)?\.?\s*(?:de\s*)?reserva|reservation\s*code|booking\s*reference|localizador|record\s*locator|PNR)\s*[:#-]?\s*([A-Z0-9]{5,8})/i)||[])[1]||'';
   const ticket=(clean.match(/(?:e[- ]?ticket|ticket\s*(?:number|n[uú]mero)|n[uú]mero\s*de\s*ticket)\s*[:#-]?\s*([0-9 -]{10,20})/i)||[])[1]||'';
   const airlines=[['LATAM','LATAM Airlines'],['AVIANCA','Avianca'],['JETSMART','JetSMART'],['SKY AIRLINE','SKY Airline'],['COPA','Copa Airlines'],['AEROLINEAS ARGENTINAS','Aerolíneas Argentinas'],['IBERIA','Iberia'],['AIR EUROPA','Air Europa'],['WINGO','Wingo']];
-  const airline=(airlines.find(([k])=>clean.toUpperCase().includes(k))||[])[1]||'';
-  const nameLine=(clean.match(/(?:pasajero|passenger|nombre)\s*[:#-]?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.'-]{4,})/i)||[])[1]||'';
-  const surname=(nameLine.trim().split(/[ ,]+/).filter(Boolean).slice(-1)[0])||'';
-  return {pnr,ticket_number:ticket.trim(),airline,passenger:nameLine.trim(),surname};
+  const airline=(airlines.find(([k])=>upper.includes(k))||[])[1]||'';
+
+  // LATAM e-ticket text can be flattened: "Nombre Pasajero Tipo de pasajero
+  // Documento de Identificación VICTOR RODRIGUEZ PUELLES Adulto 032..."
+  let passenger='';
+  const latamName=(clean.match(/(?:Documento\s+de\s+Identificaci[oó]n|Documento\s+de\s+identidad)\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ' -]{3,}?)\s+(?:Adulto|Niño|Nino|Infante|Child|Adult)\b/i)||[])[1];
+  if(latamName) passenger=latamName.trim();
+
+  if(!passenger){
+    const labeled=(clean.match(/(?:Nombre\s+del\s+pasajero|Nombre\s+Pasajero|Pasajero|Passenger|Nombre\s+completo)\s*[:\-]?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ' -]{3,}?)(?=\s+(?:Tipo\s+de\s+pasajero|Documento\s+de\s+Identificación|Adulto|Niño|Infante|DNI|Pasaporte|N[uú]mero)|$)/i)||[])[1];
+    if(labeled)passenger=labeled.trim();
+  }
+  if(!passenger){
+    for(let i=0;i<lines.length;i++){
+      if(/^(pasajero|passenger|nombre(?: completo)?)\s*[:#-]?\s*$/i.test(lines[i])){
+        const candidate=lines.slice(i+1,i+4).find(x=>/^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ' -]{3,}$/.test(x)&&!/adulto|niño|infante|sin número|frecuente/i.test(x));
+        if(candidate){passenger=candidate;break;}
+      }
+    }
+  }
+  passenger=passenger.replace(/\b(?:Adulto|Niño|Nino|Infante|Child|Adult)\b/gi,'').replace(/\s+/g,' ').trim();
+
+  // Never derive surname from an unclean passenger string: remove passenger type,
+  // document labels and numbers first. Keep the final name token as lookup surname.
+  const nameParts=passenger.split(/\s+/).filter(Boolean);
+  const surname=nameParts.length?nameParts[nameParts.length-1]:'';
+
+  const legs=[];
+  const flightRegex=/\b([A-Z]{2}\s?\d{3,4})\b/gi;
+  let match;
+  while((match=flightRegex.exec(clean))!==null){
+    const pos=match.index;
+    const context=clean.slice(Math.max(0,pos-180),Math.min(clean.length,pos+420));
+    const times=[...context.matchAll(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g)].map(m=>m[0]);
+    const codes=[...context.matchAll(/\b([A-Z]{3})\b/g)].map(m=>m[1]);
+    let route='';
+    const routeMatch=context.match(/([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ .'-]{1,40})\s+(?:a|hacia|→|–|-)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ .'-]{1,40})/i);
+    if(routeMatch)route=routeMatch[1].trim()+' – '+routeMatch[2].trim();
+    else if(codes.length>=2)route=codes.slice(-2).join(' – ');
+    const leg='Vuelo '+match[1].replace(/\s/g,'').toUpperCase()+(route?' · '+route:'')+(times.length?' · '+times.slice(0,2).join(' – '):'');
+    if(!legs.includes(leg))legs.push(leg);
+  }
+  return {pnr,ticket_number:ticket.trim(),airline,passenger,surname,itinerary:legs.join('\n')};
 }
 async function loadPdfText(file){
   const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
@@ -767,7 +811,22 @@ function loadTesseract(){
   return tesseractPromise;
 }
 async function extractImageText(file){
-  const Tesseract=await loadTesseract();const result=await Tesseract.recognize(file,'spa+eng');return result.data.text||'';
+  const Tesseract=await loadTesseract();
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(2,Math.max(1,2200/Math.max(bitmap.width,bitmap.height)));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  // Light contrast enhancement helps small text in airline-app screenshots.
+  const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+  for(let i=0;i<img.data.length;i+=4){
+    for(let c=0;c<3;c++) img.data[i+c]=Math.max(0,Math.min(255,(img.data[i+c]-128)*1.12+128));
+  }
+  ctx.putImageData(img,0,0);
+  const result=await Tesseract.recognize(canvas,'spa+eng',{logger:()=>{}});
+  return result.data.text||'';
 }
 $('extractReservation').onclick=async()=>{
   const file=$('reservationFile').files[0];
@@ -787,7 +846,14 @@ $('extractReservation').onclick=async()=>{
     else if(fields.airline==='Avianca')setField(form,'manage_url','https://www.avianca.com/');
     else if(fields.airline==='Copa Airlines')setField(form,'manage_url','https://www.copaair.com/');
     form.classList.remove('hidden');
-    show($('extractMsg'),'Lectura terminada. Revisa y corrige los campos: el reconocimiento automático puede cometer errores.','ok');
+    const missing=[];
+    if(!fields.passenger)missing.push('nombre del pasajero');
+    if(!fields.pnr)missing.push('código de reserva');
+    if(!fields.itinerary)missing.push('tramos del itinerario');
+    show($('extractMsg'),missing.length
+      ? 'Lectura parcial. No se detectó: '+missing.join(', ')+'. Revisa el texto reconocido y completa esos campos manualmente.'
+      : 'Lectura terminada. Se detectaron pasajero, reserva e itinerario. Revisa los campos antes de guardar.',
+      missing.length?'':'ok');
   }catch(err){show($('extractMsg'),'No se pudo extraer la información: '+err.message,'error');}
   finally{button.disabled=false;}
 };
