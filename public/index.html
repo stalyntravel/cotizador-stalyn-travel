@@ -1,54 +1,631 @@
+ 
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10243d">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10243d">
 <title>Cotizador | STALYN TRAVEL</title>
 <style>
-:root{--navy:#10243d;--gold:#d6b978;--ink:#1d2938;--muted:#6b7788;--line:#e4e8ee;--bg:#f4f6f9;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1120px;margin:auto;padding:22px}.top{background:var(--navy);color:#fff;border-radius:18px;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 10px 28px #10243d20}.brand{display:flex;align-items:center;gap:13px}.plane{width:44px;height:44px;border-radius:12px;background:var(--gold);display:grid;place-items:center;color:var(--navy);font-size:24px}.brand h1{font-size:19px;letter-spacing:.04em;margin:0}.brand small{color:var(--gold);font-weight:700;letter-spacing:.12em}.top button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:9px;padding:9px 13px}.layout{display:grid;grid-template-columns:210px 1fr;gap:18px;margin-top:18px}.nav,.panel,.login{background:#fff;border:1px solid var(--line);border-radius:16px}.nav{padding:12px;height:max-content}.nav button{width:100%;text-align:left;border:0;background:transparent;padding:12px;border-radius:9px;color:var(--ink)}.nav button.active,.nav button:hover{background:#eef2f7;color:var(--navy);font-weight:700}.panel{padding:22px;min-height:500px}.panel h2{margin:0 0 4px;color:var(--navy)}.sub{color:var(--muted);margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:13px;font-weight:700;color:#405066}.field input,.field select,.field textarea{width:100%;border:1px solid #d8dee7;border-radius:9px;padding:11px;background:#fff;color:var(--ink)}.field textarea{min-height:80px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.primary,.secondary,.danger{border:0;border-radius:9px;padding:11px 16px;font-weight:700}.primary{background:var(--navy);color:#fff}.secondary{background:#edf1f6;color:var(--navy)}.danger{background:#fff0f0;color:#a52828}.hidden{display:none!important}.login{max-width:430px;margin:65px auto;padding:26px}.login h2{color:var(--navy);margin-top:0}.login .field{margin:13px 0}.notice{padding:12px 14px;border-radius:10px;background:#fff7e7;color:#71531b;margin:14px 0;font-size:13px}.ok{background:#eaf7ef;color:#21643b}.error{background:#fff0f0;color:#9c2626}.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}.stat{background:#f5f7fa;border:1px solid var(--line);border-radius:12px;padding:13px 16px;min-width:140px}.stat b{display:block;font-size:22px;color:var(--navy)}.quote{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.quote strong{color:var(--navy)}.muted{color:var(--muted);font-size:13px}.pill{display:inline-block;background:#f4efdf;color:#725a20;border-radius:20px;padding:3px 9px;font-size:12px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted)}.footer{text-align:center;color:#8993a1;font-size:12px;padding:22px}.modalout{background:#f7f8fa;padding:15px;border-radius:12px;white-space:pre-wrap;font-size:14px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.right{margin-left:auto}@media(max-width:700px){.shell{padding:12px}.layout{grid-template-columns:1fr}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap;width:auto}.panel{padding:16px}.grid{grid-template-columns:1fr}.top{padding:16px}.top h1{font-size:16px}}@media print{body{background:#fff}.top,.nav,.no-print,.footer{display:none!important}.shell{max-width:none;padding:0}.layout{display:block}.panel{border:0;padding:0}.quote{break-inside:avoid}}
-</style></head>
+:root{--navy:#10243d;--gold:#d6b978;--ink:#1d2938;--muted:#6b7788;--line:#e4e8ee;--bg:#f4f6f9;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.shell{max-width:1120px;margin:auto;padding:22px}
+.top{background:var(--navy);color:#fff;border-radius:18px;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;box-shadow:0 10px 28px #10243d20}
+.brand{display:flex;align-items:center;gap:13px}
+.plane{width:44px;height:44px;border-radius:12px;background:var(--gold);display:grid;place-items:center;color:var(--navy);font-size:24px}
+.brand h1{font-size:19px;letter-spacing:.04em;margin:0}
+.brand small{color:var(--gold);font-weight:700;letter-spacing:.12em}
+.top button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:9px;padding:9px 13px}
+.layout{display:grid;grid-template-columns:210px 1fr;gap:18px;margin-top:18px}
+.nav,.panel,.login{background:#fff;border:1px solid var(--line);border-radius:16px}
+.nav{padding:12px;height:max-content}
+.nav button{width:100%;text-align:left;border:0;background:transparent;padding:12px;border-radius:9px;color:var(--ink)}
+.nav button.active,.nav button:hover{background:#eef2f7;color:var(--navy);font-weight:700}
+.panel{padding:22px;min-height:500px}
+.panel h2{margin:0 0 4px;color:var(--navy)}
+.sub{color:var(--muted);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.full{grid-column:1/-1}
+.field label{font-size:13px;font-weight:700;color:#405066}
+.field input,.field select,.field textarea{width:100%;border:1px solid #d8dee7;border-radius:9px;padding:11px;background:#fff;color:var(--ink)}
+.field textarea{min-height:80px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.primary,.secondary,.danger{border:0;border-radius:9px;padding:11px 16px;font-weight:700}
+.primary{background:var(--navy);color:#fff}
+.secondary{background:#edf1f6;color:var(--navy)}
+.danger{background:#fff0f0;color:#a52828}
+.hidden{display:none!important}
+.login{max-width:430px;margin:65px auto;padding:26px}
+.login h2{color:var(--navy);margin-top:0}
+.login .field{margin:13px 0}
+.notice{padding:12px 14px;border-radius:10px;background:#fff7e7;color:#71531b;margin:14px 0;font-size:13px}
+.ok{background:#eaf7ef;color:#21643b}
+.error{background:#fff0f0;color:#9c2626}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.stat{background:#f5f7fa;border:1px solid var(--line);border-radius:12px;padding:13px 16px;min-width:140px}
+.stat b{display:block;font-size:22px;color:var(--navy)}
+.quote{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+.quote strong{color:var(--navy)}
+.muted{color:var(--muted);font-size:13px}
+.pill{display:inline-block;background:#f4efdf;color:#725a20;border-radius:20px;padding:3px 9px;font-size:12px}
+.tablewrap{overflow:auto}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+th{color:var(--muted)}
+.footer{text-align:center;color:#8993a1;font-size:12px;padding:22px}
+.modalout{background:#f7f8fa;padding:15px;border-radius:12px;white-space:pre-wrap;font-size:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.right{margin-left:auto}
+@media(max-width:700px){
+.shell{padding:12px}
+.layout{grid-template-columns:1fr}
+.nav{display:flex;overflow:auto}
+.nav button{white-space:nowrap;width:auto}
+.panel{padding:16px}
+.grid{grid-template-columns:1fr}
+.top{padding:16px}
+.top h1{font-size:16px}
+}
+@media print{
+body{background:#fff}
+.top,.nav,.no-print,.footer{display:none!important}
+.shell{max-width:none;padding:0}
+.layout{display:block}
+.panel{border:0;padding:0}
+.quote{break-inside:avoid}
+}
+</style>
+</head>
 <body>
-<div id="loginView" class="login"><div class="brand"><div class="plane">✈</div><div><h1>STALYN TRAVEL</h1><small>COTIZADOR PROFESIONAL</small></div></div><h2 style="margin-top:25px">Iniciar sesión</h2><p class="sub">Portal privado para administración y vendedores.</p><div id="setupNotice" class="notice hidden"></div><form id="loginForm"><div class="field"><label>Correo electrónico</label><input id="loginEmail" type="email" autocomplete="username" required></div><div class="field"><label>Contraseña</label><input id="loginPassword" type="password" autocomplete="current-password" required></div><button class="primary" style="width:100%;margin-top:8px">Ingresar</button></form><div id="loginMsg" class="notice hidden"></div></div>
-<div id="appView" class="shell hidden"><header class="top"><div class="brand"><div class="plane">✈</div><div><h1>STALYN TRAVEL</h1><small>COTIZADOR PROFESIONAL</small></div></div><div class="row"><span id="who" class="muted" style="color:#fff"></span><button id="logoutBtn">Cerrar sesión</button></div></header><div class="layout"><nav class="nav no-print"><button class="active" data-page="new">＋ Nueva cotización</button><button data-page="history">▤ Historial</button><button id="usersNav" data-page="users" class="hidden">♙ Vendedores</button></nav><main class="panel">
-<section id="page-new"><h2>Nueva cotización aérea</h2><p class="sub">Completa los datos y genera el mensaje para tu pasajero.</p><form id="quoteForm"><div class="grid">
-<div class="field"><label>Nombre del pasajero *</label><input name="passenger" required placeholder="Nombre completo"></div><div class="field"><label>Documento (opcional)</label><input name="document" placeholder="Número de documento"></div>
-<div class="field"><label>Tipo de viaje</label><select name="tripType"><option>Solo ida</option><option>Ida y vuelta</option><option>Multidestino</option></select></div><div class="field"><label>Aerolínea *</label><input name="airline" required placeholder="Ej. JetSMART"></div>
-<div class="field"><label>Origen (ciudad / aeropuerto) *</label><input name="origin" required placeholder="Medellín (MDE)"></div><div class="field"><label>Destino (ciudad / aeropuerto) *</label><input name="destination" required placeholder="Cartagena (CTG)"></div>
-<div class="field"><label>Fecha de salida *</label><input name="departureDate" type="date" required></div><div class="field"><label>Hora de salida</label><input name="departureTime" type="time"></div>
-<div class="field"><label>Fecha de llegada</label><input name="arrivalDate" type="date"></div><div class="field"><label>Hora de llegada</label><input name="arrivalTime" type="time"></div>
-<div class="field"><label>Número de vuelo</label><input name="flightNumber" placeholder="Ej. JA 123"></div><div class="field"><label>Tarifa</label><input name="fare" placeholder="Ej. Básica"></div>
-<div class="field"><label>Equipaje incluido</label><select name="baggage"><option>1 mochila (artículo personal)</option><option>1 mochila + equipaje de cabina</option><option>Equipaje en bodega incluido</option><option>Según tarifa seleccionada</option><option>Personalizado</option></select></div><div class="field"><label>Moneda</label><select name="currency"><option value="COP">COP – Peso colombiano</option><option value="PEN">PEN – Sol peruano</option><option value="USD">USD – Dólar estadounidense</option></select></div>
-<div class="field"><label>Precio total *</label><input name="price" type="number" min="0" step="0.01" required placeholder="440000"></div><div class="field"><label>Escalas</label><input name="stops" placeholder="Directo / 1 escala"></div>
-<div class="field full"><label>Condiciones importantes</label><textarea name="conditions">Disponibilidad y precio sujetos a cambios hasta completar el pago y la emisión del boleto. La reserva se confirma una vez emitido el tiquete.</textarea></div></div><div class="actions"><button class="primary">Guardar cotización</button><button type="reset" class="secondary">Limpiar</button></div></form><div id="quoteMsg" class="notice hidden"></div><div id="generated" class="hidden"><h3>Vista previa</h3><div id="quotePreview" class="modalout"></div><div class="actions no-print"><button id="copyQuote" class="secondary">Copiar mensaje</button><button id="waQuote" class="primary">Compartir por WhatsApp</button><button id="pdfQuote" class="secondary">Imprimir / Guardar PDF</button></div></div></section>
-<section id="page-history" class="hidden"><h2>Historial de cotizaciones</h2><p class="sub">Tus cotizaciones guardadas en la base de datos.</p><div id="historyList"></div></section>
-<section id="page-users" class="hidden"><h2>Administrar vendedores</h2><p class="sub">Solo el administrador puede crear cuentas de vendedores.</p><form id="userForm"><div class="grid"><div class="field"><label>Nombre completo</label><input name="full_name" required></div><div class="field"><label>Correo electrónico</label><input name="email" type="email" required></div><div class="field full"><label>Contraseña temporal (mínimo 10 caracteres)</label><input name="password" type="password" minlength="10" required></div></div><div class="actions"><button class="primary">Crear vendedor</button></div></form><div id="userMsg" class="notice hidden"></div><div class="notice">Entrega la contraseña temporal al vendedor por un canal privado. No la compartas en grupos.</div></section>
-</main></div><div class="footer">STALYN TRAVEL E.I.R.L. · Viajamos contigo, conectamos destinos.</div></div>
+
+<div id="loginView" class="login">
+  <div class="brand">
+    <div class="plane">✈</div>
+    <div>
+      <h1>STALYN TRAVEL</h1>
+      <small>COTIZADOR PROFESIONAL</small>
+    </div>
+  </div>
+  <h2 style="margin-top:25px">Iniciar sesión</h2>
+  <p class="sub">Portal privado para administración y vendedores.</p>
+  <div id="setupNotice" class="notice hidden"></div>
+  <form id="loginForm">
+    <div class="field">
+      <label>Correo electrónico</label>
+      <input id="loginEmail" type="email" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label>Contraseña</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="primary" style="width:100%;margin-top:8px">Ingresar</button>
+  </form>
+  <div id="loginMsg" class="notice hidden"></div>
+</div>
+
+<div id="appView" class="shell hidden">
+  <header class="top">
+    <div class="brand">
+      <div class="plane">✈</div>
+      <div>
+        <h1>STALYN TRAVEL</h1>
+        <small>COTIZADOR PROFESIONAL</small>
+      </div>
+    </div>
+    <div class="row">
+      <span id="who" class="muted" style="color:#fff"></span>
+      <button id="logoutBtn">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="nav no-print">
+      <button class="active" data-page="new">＋ Nueva cotización</button>
+      <button data-page="history">▤ Historial</button>
+      <button id="usersNav" data-page="users" class="hidden">♙ Vendedores</button>
+    </nav>
+
+    <main class="panel">
+      <section id="page-new">
+        <h2>Nueva cotización aérea</h2>
+        <p class="sub">Completa los datos y genera el mensaje para tu pasajero.</p>
+
+        <form id="quoteForm">
+          <div class="grid">
+            <div class="field">
+              <label>Nombre del pasajero *</label>
+              <input name="passenger" required placeholder="Nombre completo">
+            </div>
+            <div class="field">
+              <label>Documento (opcional)</label>
+              <input name="document" placeholder="Número de documento">
+            </div>
+            <div class="field">
+              <label>Tipo de viaje</label>
+              <select name="tripType">
+                <option>Solo ida</option>
+                <option>Ida y vuelta</option>
+                <option>Multidestino</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Aerolínea *</label>
+              <input name="airline" required placeholder="Ej. JetSMART">
+            </div>
+            <div class="field">
+              <label>Origen (ciudad / aeropuerto) *</label>
+              <input name="origin" required placeholder="Medellín (MDE)">
+            </div>
+            <div class="field">
+              <label>Destino (ciudad / aeropuerto) *</label>
+              <input name="destination" required placeholder="Cartagena (CTG)">
+            </div>
+            <div class="field">
+              <label>Fecha de salida *</label>
+              <input name="departureDate" type="date" required>
+            </div>
+            <div class="field">
+              <label>Hora de salida</label>
+              <input name="departureTime" type="time">
+            </div>
+            <div class="field">
+              <label>Fecha de llegada</label>
+              <input name="arrivalDate" type="date">
+            </div>
+            <div class="field">
+              <label>Hora de llegada</label>
+              <input name="arrivalTime" type="time">
+            </div>
+            <div class="field">
+              <label>Número de vuelo</label>
+              <input name="flightNumber" placeholder="Ej. JA 123">
+            </div>
+            <div class="field">
+              <label>Tarifa</label>
+              <input name="fare" placeholder="Ej. Básica">
+            </div>
+            <div class="field">
+              <label>Equipaje incluido</label>
+              <select name="baggage">
+                <option>1 mochila (artículo personal)</option>
+                <option>1 mochila + equipaje de cabina</option>
+                <option>Equipaje en bodega incluido</option>
+                <option>Según tarifa seleccionada</option>
+                <option>Personalizado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Moneda</label>
+              <select name="currency">
+                <option value="COP">COP – Peso colombiano</option>
+                <option value="PEN">PEN – Sol peruano</option>
+                <option value="USD">USD – Dólar estadounidense</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Precio total *</label>
+              <input name="price" type="number" min="0" step="0.01" required placeholder="440000">
+            </div>
+            <div class="field">
+              <label>Escalas</label>
+              <input name="stops" placeholder="Directo / 1 escala">
+            </div>
+            <div class="field full">
+              <label>Condiciones importantes</label>
+              <textarea name="conditions">Disponibilidad y precio sujetos a cambios hasta completar el pago y la emisión del boleto. La reserva se confirma una vez emitido el tiquete.</textarea>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary">Guardar cotización</button>
+            <button type="reset" class="secondary">Limpiar</button>
+          </div>
+        </form>
+
+        <div id="quoteMsg" class="notice hidden"></div>
+        <div id="generated" class="hidden">
+          <h3>Vista previa</h3>
+          <div id="quotePreview" class="modalout"></div>
+          <div class="actions no-print">
+            <button id="copyQuote" class="secondary">Copiar mensaje</button>
+            <button id="waQuote" class="primary">Compartir por WhatsApp</button>
+            <button id="pdfQuote" class="secondary">Imprimir / Guardar PDF</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-history" class="hidden">
+        <h2>Historial de cotizaciones</h2>
+        <p class="sub">Tus cotizaciones guardadas en la base de datos.</p>
+        <div id="historyList"></div>
+      </section>
+
+      <section id="page-users" class="hidden">
+        <h2>Administrar vendedores</h2>
+        <p class="sub">Solo el administrador puede crear cuentas de vendedores.</p>
+        <form id="userForm">
+          <div class="grid">
+            <div class="field">
+              <label>Nombre completo</label>
+              <input name="full_name" required>
+            </div>
+            <div class="field">
+              <label>Correo electrónico</label>
+              <input name="email" type="email" required>
+            </div>
+            <div class="field full">
+              <label>Contraseña temporal (mínimo 10 caracteres)</label>
+              <input name="password" type="password" minlength="10" required>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="primary">Crear vendedor</button>
+          </div>
+        </form>
+        <div id="userMsg" class="notice hidden"></div>
+        <div class="notice">Entrega la contraseña temporal al vendedor por un canal privado. No la compartas en grupos.</div>
+      </section>
+    </main>
+  </div>
+  <div class="footer">STALYN TRAVEL E.I.R.L. · Viajamos contigo, conectamos destinos.</div>
+</div>
+
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-let supabase=null, currentUser=null, currentProfile=null, latestText='';
-const $=id=>document.getElementById(id); const show=(el,msg,kind='')=>{el.textContent=msg;el.className='notice '+kind;el.classList.remove('hidden')};
-const cfg=await fetch('/api/config').then(r=>r.json());
-if(!cfg.configured){show($('setupNotice'),'El administrador debe configurar SUPABASE_URL y SUPABASE_ANON_KEY en las variables de entorno del alojamiento.');}
-else supabase=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
-function money(v,c){try{return new Intl.NumberFormat('es-CO',{style:'currency',currency:c,maximumFractionDigits:0}).format(Number(v))}catch{return c+' '+v}}
-function quoteText(q){const date=new Date(q.departure_date+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});let s=`✈️ *STALYN TRAVEL E.I.R.L.*\n_Tu próximo destino comienza aquí._\n\n🎫 *COTIZACIÓN DE VUELO – ${q.trip_type.toUpperCase()}*\n\n👤 *Pasajero:* ${q.passenger}\n📍 *Ruta:* ${q.origin} → ${q.destination}\n📅 *Fecha:* ${date}`;if(q.departure_time)s+=`\n🛫 *Salida:* ${q.departure_time}`;if(q.arrival_time)s+=`\n🛬 *Llegada:* ${q.arrival_time}`;if(q.flight_number)s+=`\n🔢 *Vuelo:* ${q.flight_number}`;if(q.stops)s+=`\n🔁 *Escalas:* ${q.stops}`;s+=`\n✈️ *Aerolínea:* ${q.airline}\n🎟️ *Tarifa:* ${q.fare||'Según disponibilidad'}\n🎒 *Equipaje incluido:* ${q.baggage}\n\n💰 *PRECIO TOTAL: ${money(q.price,q.currency)}*\n\n📌 *CONDICIONES IMPORTANTES*\n${q.conditions||'Disponibilidad y precio sujetos a cambios hasta la emisión.'}\n\n💙 *STALYN TRAVEL E.I.R.L.*\n_Viajamos contigo, conectamos destinos._`;return s}
-async function enterApp(){const {data:{user}}=await supabase.auth.getUser();if(!user)return;currentUser=user;const {data:profile,error}=await supabase.from('profiles').select('*').eq('id',user.id).single();if(error||!profile){
-  show($('loginMsg'),
-    'Error al consultar perfil: '+(error?.message || 'No se encontró el perfil')+
-    ' | Código: '+(error?.code || 'sin código'),
-    'error'
-  );
-  return;
+
+let supabase=null;
+let currentUser=null;
+let currentProfile=null;
+let latestText='';
+
+const $=id=>document.getElementById(id);
+
+const show=(el,msg,kind='')=>{
+  el.textContent=msg;
+  el.className='notice '+kind;
+  el.classList.remove('hidden');
+};
+
+async function initialize(){
+  try{
+    const response=await fetch('/api/config');
+    if(!response.ok)throw new Error('No se pudo cargar la configuración del servidor.');
+    const cfg=await response.json();
+
+    if(!cfg.configured){
+      show($('setupNotice'),'El administrador debe configurar SUPABASE_URL y SUPABASE_ANON_KEY en las variables de entorno del alojamiento.','error');
+      return;
+    }
+
+    supabase=createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+
+    function money(v,c){
+      try{
+        return new Intl.NumberFormat('es-CO',{
+          style:'currency',
+          currency:c,
+          maximumFractionDigits:0
+        }).format(Number(v));
+      }catch{
+        return c+' '+v;
+      }
+    }
+
+    function quoteText(q){
+      const date=new Date(q.departure_date+'T12:00:00')
+        .toLocaleDateString('es-ES',{
+          weekday:'long',
+          day:'2-digit',
+          month:'long',
+          year:'numeric'
+        });
+
+      let s=`✈️ *STALYN TRAVEL E.I.R.L.*
+_Tu próximo destino comienza aquí._
+
+🎫 *COTIZACIÓN DE VUELO – ${q.trip_type.toUpperCase()}*
+
+👤 *Pasajero:* ${q.passenger}
+📍 *Ruta:* ${q.origin} → ${q.destination}
+📅 *Fecha:* ${date}`;
+
+      if(q.departure_time)s+=`\n🛫 *Salida:* ${q.departure_time}`;
+      if(q.arrival_time)s+=`\n🛬 *Llegada:* ${q.arrival_time}`;
+      if(q.flight_number)s+=`\n🔢 *Vuelo:* ${q.flight_number}`;
+      if(q.stops)s+=`\n🔁 *Escalas:* ${q.stops}`;
+
+      s+=`\n✈️ *Aerolínea:* ${q.airline}
+🎟️ *Tarifa:* ${q.fare||'Según disponibilidad'}
+🎒 *Equipaje incluido:* ${q.baggage}
+
+💰 *PRECIO TOTAL: ${money(q.price,q.currency)}*
+
+📌 *CONDICIONES IMPORTANTES*
+${q.conditions||'Disponibilidad y precio sujetos a cambios hasta la emisión.'}
+
+💙 *STALYN TRAVEL E.I.R.L.*
+_Viajamos contigo, conectamos destinos._`;
+
+      return s;
+    }
+
+    async function enterApp(){
+      const {data:{user},error:userError}=await supabase.auth.getUser();
+
+      if(userError){
+        show($('loginMsg'),'No se pudo verificar la sesión: '+userError.message,'error');
+        return;
+      }
+
+      if(!user)return;
+
+      currentUser=user;
+
+      const {data:profile,error}=await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id',user.id)
+        .single();
+
+      if(error||!profile){
+        currentUser=null;
+        show(
+          $('loginMsg'),
+          'Error al consultar perfil: '+(error?.message||'No se encontró el perfil')+
+          ' | Código: '+(error?.code||'sin código'),
+          'error'
+        );
+        return;
+      }
+
+      currentProfile=profile;
+
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+
+      $('who').textContent=
+        (profile.full_name||user.email)+' · '+
+        (profile.role==='admin'?'Administrador':'Vendedor');
+
+      $('usersNav').classList.toggle('hidden',profile.role!=='admin');
+
+      await loadHistory();
+    }
+
+    async function loadHistory(){
+      if(!supabase||!currentUser)return;
+
+      const {data,error}=await supabase
+        .from('quotes')
+        .select('id,passenger,origin,destination,departure_date,airline,price,currency,created_at,created_by')
+        .order('created_at',{ascending:false})
+        .limit(100);
+
+      if(error){
+        $('historyList').textContent='Error al cargar historial: '+error.message;
+        return;
+      }
+
+      if(!data?.length){
+        $('historyList').innerHTML='<p class="muted">Todavía no hay cotizaciones registradas.</p>';
+        return;
+      }
+
+      $('historyList').innerHTML=
+        '<div class="tablewrap"><table><thead><tr>'+
+        '<th>Pasajero</th><th>Ruta</th><th>Fecha</th><th>Precio</th><th>Código</th>'+
+        '</tr></thead><tbody>'+
+        data.map(q=>`<tr>
+          <td>${escapeHtml(q.passenger)}</td>
+          <td>${escapeHtml(q.origin)} → ${escapeHtml(q.destination)}</td>
+          <td>${escapeHtml(q.departure_date)}</td>
+          <td>${money(q.price,q.currency)}</td>
+          <td>${escapeHtml(q.id.slice(0,8).toUpperCase())}</td>
+        </tr>`).join('')+
+        '</tbody></table></div>';
+    }
+
+    function escapeHtml(s){
+      return String(s??'').replace(/[&<>"']/g,c=>({
+        '&':'&amp;',
+        '<':'&lt;',
+        '>':'&gt;',
+        '"':'&quot;',
+        "'":'&#39;'
+      }[c]));
+    }
+
+    $('loginForm').addEventListener('submit',async e=>{
+      e.preventDefault();
+
+      if(!supabase){
+        show($('loginMsg'),'El sistema no está conectado a Supabase.','error');
+        return;
+      }
+
+      const button=e.submitter;
+      if(button)button.disabled=true;
+
+      $('loginMsg').classList.add('hidden');
+
+      try{
+        const {error}=await supabase.auth.signInWithPassword({
+          email:$('loginEmail').value.trim(),
+          password:$('loginPassword').value
+        });
+
+        if(error){
+          show($('loginMsg'),error.message,'error');
+          return;
+        }
+
+        await enterApp();
+
+      }catch(err){
+        show($('loginMsg'),'Error al iniciar sesión: '+err.message,'error');
+      }finally{
+        if(button)button.disabled=false;
+      }
+    });
+
+    $('logoutBtn').onclick=async()=>{
+      await supabase.auth.signOut();
+      currentUser=null;
+      currentProfile=null;
+      location.reload();
+    };
+
+    supabase.auth.onAuthStateChange((_event,session)=>{
+      if(session&&!currentUser){
+        setTimeout(()=>enterApp(),0);
+      }
+    });
+
+    document.querySelectorAll('[data-page]').forEach(b=>{
+      b.onclick=()=>{
+        document.querySelectorAll('[data-page]').forEach(x=>{
+          x.classList.toggle('active',x===b);
+        });
+
+        ['new','history','users'].forEach(p=>{
+          $('page-'+p).classList.toggle('hidden',p!==b.dataset.page);
+        });
+
+        if(b.dataset.page==='history')loadHistory();
+      };
+    });
+
+    $('quoteForm').addEventListener('submit',async e=>{
+      e.preventDefault();
+
+      if(!currentUser){
+        show($('quoteMsg'),'Tu sesión no está activa. Vuelve a iniciar sesión.','error');
+        return;
+      }
+
+      const f=new FormData(e.target);
+      const v=Object.fromEntries(f.entries());
+
+      const q={
+        passenger:v.passenger,
+        document_number:v.document||null,
+        trip_type:v.tripType,
+        airline:v.airline,
+        origin:v.origin,
+        destination:v.destination,
+        departure_date:v.departureDate,
+        departure_time:v.departureTime||null,
+        arrival_date:v.arrivalDate||null,
+        arrival_time:v.arrivalTime||null,
+        flight_number:v.flightNumber||null,
+        fare:v.fare||null,
+        baggage:v.baggage,
+        currency:v.currency,
+        price:Number(v.price),
+        stops:v.stops||null,
+        conditions:v.conditions||null,
+        created_by:currentUser.id
+      };
+
+      const {data,error}=await supabase
+        .from('quotes')
+        .insert(q)
+        .select()
+        .single();
+
+      if(error){
+        show($('quoteMsg'),'No se pudo guardar la cotización: '+error.message,'error');
+        return;
+      }
+
+      latestText=quoteText(data);
+      $('quotePreview').textContent=latestText;
+      $('generated').classList.remove('hidden');
+
+      show(
+        $('quoteMsg'),
+        'Cotización guardada correctamente. Código: '+data.id.slice(0,8).toUpperCase(),
+        'ok'
+      );
+
+      await loadHistory();
+    });
+
+    $('copyQuote').onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(latestText);
+        show($('quoteMsg'),'Mensaje copiado. Ya puedes pegarlo en WhatsApp.','ok');
+      }catch{
+        show($('quoteMsg'),'No se pudo copiar automáticamente. Selecciona y copia el mensaje de la vista previa.','error');
+      }
+    };
+
+    $('waQuote').onclick=()=>{
+      window.open('https://wa.me/?text='+encodeURIComponent(latestText),'_blank');
+    };
+
+    $('pdfQuote').onclick=()=>window.print();
+
+    $('userForm').addEventListener('submit',async e=>{
+      e.preventDefault();
+
+      if(currentProfile?.role!=='admin'){
+        show($('userMsg'),'Solo el administrador puede crear vendedores.','error');
+        return;
+      }
+
+      const v=Object.fromEntries(new FormData(e.target).entries());
+
+      try{
+        const {data:{session}}=await supabase.auth.getSession();
+
+        if(!session){
+          show($('userMsg'),'La sesión ha expirado. Inicia sesión nuevamente.','error');
+          return;
+        }
+
+        const r=await fetch('/api/admin/users',{
+          method:'POST',
+          headers:{
+            'Content-Type':'application/json',
+            'Authorization':'Bearer '+session.access_token
+          },
+          body:JSON.stringify(v)
+        });
+
+        const result=await r.json();
+
+        if(!r.ok){
+          show($('userMsg'),result.error||'No se pudo crear el usuario.','error');
+        }else{
+          show($('userMsg'),result.message+' Correo: '+result.user.email,'ok');
+          e.target.reset();
+        }
+
+      }catch(err){
+        show($('userMsg'),'Error al crear vendedor: '+err.message,'error');
+      }
+    });
+
+    const {data:{session}}=await supabase.auth.getSession();
+
+    if(session){
+      await enterApp();
+    }
+
+  }catch(err){
+    show(
+      $('setupNotice'),
+      'No se pudo iniciar el cotizador: '+err.message,
+      'error'
+    );
+  }
 }
-currentProfile=profile;
-$('loginView').classList.add('hidden');$('appView').classList.remove('hidden');$('who').textContent=(profile.full_name||user.email)+' · '+(profile.role==='admin'?'Administrador':'Vendedor');$('usersNav').classList.toggle('hidden',profile.role!=='admin');await loadHistory()}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!supabase)return;const {error}=await supabase.auth.signInWithPassword({email:$('loginEmail').value,password:$('loginPassword').value});if(error)show($('loginMsg'),error.message,'error');else await enterApp()});
-$('logoutBtn').onclick=async()=>{await supabase.auth.signOut();location.reload()};
-supabase?.auth.onAuthStateChange((_event,session)=>{if(session&&!currentUser)setTimeout(enterApp,0)});
-document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));['new','history','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));if(b.dataset.page==='history')loadHistory()});
-$('quoteForm').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.target),v=Object.fromEntries(f.entries());const q={passenger:v.passenger,document_number:v.document||null,trip_type:v.tripType,airline:v.airline,origin:v.origin,destination:v.destination,departure_date:v.departureDate,departure_time:v.departureTime||null,arrival_date:v.arrivalDate||null,arrival_time:v.arrivalTime||null,flight_number:v.flightNumber||null,fare:v.fare||null,baggage:v.baggage,currency:v.currency,price:Number(v.price),stops:v.stops||null,conditions:v.conditions||null,created_by:currentUser.id};const {data,error}=await supabase.from('quotes').insert(q).select().single();if(error){show($('quoteMsg'),error.message,'error');return}latestText=quoteText(data);$('quotePreview').textContent=latestText;$('generated').classList.remove('hidden');show($('quoteMsg'),'Cotización guardada correctamente. Código: '+data.id.slice(0,8).toUpperCase(),'ok');await loadHistory()});
-$('copyQuote').onclick=async()=>{await navigator.clipboard.writeText(latestText);show($('quoteMsg'),'Mensaje copiado. Ya puedes pegarlo en WhatsApp.','ok')};$('waQuote').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(latestText),'_blank');$('pdfQuote').onclick=()=>window.print();
-async function loadHistory(){if(!supabase||!currentUser)return;let query=supabase.from('quotes').select('id,passenger,origin,destination,departure_date,airline,price,currency,created_at,created_by').order('created_at',{ascending:false}).limit(100);const {data,error}=await query;if(error){$('historyList').textContent=error.message;return}if(!data?.length){$('historyList').innerHTML='<p class="muted">Todavía no hay cotizaciones registradas.</p>';return}$('historyList').innerHTML='<div class="tablewrap"><table><thead><tr><th>Pasajero</th><th>Ruta</th><th>Fecha</th><th>Precio</th><th>Código</th></tr></thead><tbody>'+data.map(q=>`<tr><td>${escapeHtml(q.passenger)}</td><td>${escapeHtml(q.origin)} → ${escapeHtml(q.destination)}</td><td>${q.departure_date}</td><td>${money(q.price,q.currency)}</td><td>${q.id.slice(0,8).toUpperCase()}</td></tr>`).join('')+'</tbody></table></div>'}
-function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('userForm').addEventListener('submit',async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target).entries());const {data:{session}}=await supabase.auth.getSession();const r=await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token},body:JSON.stringify(v)});const result=await r.json();if(!r.ok)show($('userMsg'),result.error||'No se pudo crear el usuario.','error');else{show($('userMsg'),result.message+' Correo: '+result.user.email,'ok');e.target.reset()}});
-if(supabase){const {data:{session}}=await supabase.auth.getSession();if(session)await enterApp()}
-</script></body></html>
+
+initialize();
+</script>
+</body>
+</html>
