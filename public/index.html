@@ -67,6 +67,7 @@ td select{padding:7px;border:1px solid var(--line);border-radius:7px;max-width:1
 .statbox b{display:block;font-size:21px;color:var(--navy)}
 .smallbtn{padding:7px 9px;font-size:12px;border:0;border-radius:7px;background:#edf1f6;color:var(--navy);font-weight:700}
 .smallbtn.danger{background:#fff0f0;color:#a52828}
+.uploadbox{border:2px dashed #cbd5e1;border-radius:12px;padding:18px;background:#fafbfd}.uploadbox input{width:100%}.help{font-size:12px;color:var(--muted)}.legs{white-space:pre-wrap;min-height:150px}
 @media(max-width:850px){.filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
 .shell{padding:12px}
@@ -128,6 +129,7 @@ body{background:#fff}
     <nav class="nav no-print">
       <button class="active" data-page="new">＋ Nueva cotización</button>
       <button data-page="history">▤ Historial</button>
+      <button data-page="reservations">✈ Confirmaciones</button>
       <button id="usersNav" data-page="users" class="hidden">♙ Vendedores</button>
     </nav>
 
@@ -223,6 +225,53 @@ body{background:#fff}
         </div>
         <div id="historyMsg" class="notice hidden"></div>
         <div id="historyList"></div>
+      </section>
+
+      <section id="page-reservations" class="hidden">
+        <h2>Confirmación de reservas</h2>
+        <p class="sub">Sube el comprobante de la aerolínea. Extraemos los datos y podrás corregirlos antes de generar el mensaje.</p>
+        <div class="uploadbox no-print">
+          <div class="field">
+            <label for="reservationFile"><strong>1. Cargar comprobante (PDF, JPG o PNG)</strong></label>
+            <input id="reservationFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp">
+            <span class="help">El archivo se procesa en tu navegador; no se almacena ni se envía al servidor. En PDF se leerá el texto y, si es escaneado, se intentará OCR.</span>
+          </div>
+          <div class="actions"><button type="button" id="extractReservation" class="primary">Extraer información</button></div>
+          <div id="extractMsg" class="notice hidden"></div>
+        </div>
+        <form id="reservationForm" class="hidden" style="margin-top:18px">
+          <h3>2. Revisa y completa los datos</h3>
+          <div class="grid">
+            <div class="field"><label>Nombre del pasajero *</label><input name="passenger" required></div>
+            <div class="field"><label>Código de reserva (PNR) *</label><input name="pnr" required maxlength="12"></div>
+            <div class="field"><label>Aerolínea *</label><input name="airline" required></div>
+            <div class="field"><label>Apellido para consultar *</label><input name="surname" required></div>
+            <div class="field"><label>Número de ticket electrónico (opcional)</label><input name="ticket_number"></div>
+            <div class="field"><label>Enlace oficial para gestionar la reserva</label><input name="manage_url" type="url" placeholder="https://..."></div>
+            <div class="field full"><label>Itinerario completo por tramos *</label><textarea class="legs" name="itinerary" required placeholder="Ej. Vuelo LA2339 · Piura (PIU) – Lima (LIM) · 17:20 – 18:55
+Conexión en Lima: 55 minutos
+Vuelo LA2319 · Lima (LIM) – Arequipa (AQP) · 19:50 – 21:20"></textarea></div>
+            <div class="field full"><label>Condiciones de la reserva</label><textarea name="conditions">No se permiten devoluciones ni reembolsos del importe del pasaje. Se permiten únicamente cambios antes del vuelo, sujetos a las condiciones de la tarifa, penalidades y diferencia tarifaria que correspondan.</textarea></div>
+            <div class="field full"><label>Texto extraído del comprobante (editable, para revisar)</label><textarea name="source_text" rows="5" placeholder="Aquí aparecerá el texto detectado en el comprobante."></textarea></div>
+          </div>
+          <div class="actions no-print">
+            <button class="primary" type="submit">Guardar y generar confirmación</button>
+            <button class="secondary" type="reset">Limpiar formulario</button>
+          </div>
+        </form>
+        <div id="reservationMsg" class="notice hidden"></div>
+        <div id="reservationGenerated" class="hidden">
+          <h3>3. Confirmación lista para enviar</h3>
+          <div id="reservationPreview" class="modalout"></div>
+          <div class="actions no-print">
+            <button type="button" id="copyReservation" class="secondary">Copiar mensaje</button>
+            <button type="button" id="waReservation" class="primary">Compartir por WhatsApp</button>
+            <button type="button" id="pdfReservation" class="secondary">Imprimir / Guardar PDF</button>
+          </div>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
+        <div class="row"><h3 style="margin:0">Historial de confirmaciones</h3><button type="button" id="refreshReservations" class="secondary">Actualizar</button></div>
+        <div id="reservationsHistory" style="margin-top:12px"><p class="muted">Abre este módulo para cargar tus confirmaciones.</p></div>
       </section>
 
       <section id="page-users" class="hidden">
@@ -545,8 +594,9 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['new','history','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['new','history','reservations','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='history')loadHistory();
+    if(b.dataset.page==='reservations')loadReservations();
   };
 });
 
@@ -666,6 +716,113 @@ $('userForm').addEventListener('submit',async e=>{
     show($('userMsg'),'Error al crear vendedor: '+err.message,'error');
   }
 });
+
+
+// --- Confirmaciones de reserva: extracción local, revisión y guardado en Supabase ---
+let latestReservationText='';
+let latestReservation=null;
+
+function setField(form,name,value){const el=form.elements.namedItem(name);if(el&&value)el.value=value;}
+function guessReservationFields(text){
+  const clean=text.replace(/\r/g,' ').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n');
+  const pnr=(clean.match(/(?:c[oó]d(?:igo)?\.?\s*(?:de\s*)?reserva|reservation\s*code|booking\s*reference|localizador|record\s*locator|PNR)\s*[:#-]?\s*([A-Z0-9]{5,8})/i)||[])[1]
+    ||(clean.match(/\b[A-Z0-9]{6}\b/)||[])[0]||'';
+  const ticket=(clean.match(/(?:e[- ]?ticket|ticket\s*(?:number|n[uú]mero)|n[uú]mero\s*de\s*ticket)\s*[:#-]?\s*([0-9 -]{10,20})/i)||[])[1]||'';
+  const airlines=[['LATAM','LATAM Airlines'],['AVIANCA','Avianca'],['JETSMART','JetSMART'],['SKY AIRLINE','SKY Airline'],['COPA','Copa Airlines'],['AEROLINEAS ARGENTINAS','Aerolíneas Argentinas'],['IBERIA','Iberia'],['AIR EUROPA','Air Europa'],['WINGO','Wingo']];
+  const airline=(airlines.find(([k])=>clean.toUpperCase().includes(k))||[])[1]||'';
+  const nameLine=(clean.match(/(?:pasajero|passenger|nombre)\s*[:#-]?\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ,.'-]{4,})/i)||[])[1]||'';
+  const surname=(nameLine.trim().split(/[ ,]+/).filter(Boolean).slice(-1)[0])||'';
+  return {pnr,ticket_number:ticket.trim(),airline,passenger:nameLine.trim(),surname};
+}
+async function loadPdfText(file){
+  const pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+  const data=new Uint8Array(await file.arrayBuffer());
+  const pdf=await pdfjs.getDocument({data}).promise;
+  let text='';
+  for(let n=1;n<=Math.min(pdf.numPages,5);n++){
+    const page=await pdf.getPage(n);const content=await page.getTextContent();
+    text+='\n'+content.items.map(x=>x.str).join(' ');
+  }
+  if(text.trim().length>40)return text.trim();
+  // PDF escaneado: renderiza hasta 3 páginas y aplica OCR en el navegador.
+  const Tesseract=await loadTesseract();
+  let ocr='';
+  for(let n=1;n<=Math.min(pdf.numPages,3);n++){
+    const page=await pdf.getPage(n);const viewport=page.getViewport({scale:1.6});
+    const canvas=document.createElement('canvas');canvas.width=viewport.width;canvas.height=viewport.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+    const result=await Tesseract.recognize(canvas,'spa+eng');ocr+='\n'+result.data.text;
+  }
+  return ocr.trim();
+}
+let tesseractPromise=null;
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!tesseractPromise)tesseractPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    script.onload=()=>resolve(window.Tesseract);script.onerror=()=>reject(new Error('No se pudo cargar el motor OCR. Comprueba tu conexión a internet.'));
+    document.head.appendChild(script);
+  });
+  return tesseractPromise;
+}
+async function extractImageText(file){
+  const Tesseract=await loadTesseract();const result=await Tesseract.recognize(file,'spa+eng');return result.data.text||'';
+}
+$('extractReservation').onclick=async()=>{
+  const file=$('reservationFile').files[0];
+  if(!file){show($('extractMsg'),'Primero selecciona un PDF o una imagen.','error');return;}
+  const button=$('extractReservation');button.disabled=true;
+  show($('extractMsg'),'Leyendo el comprobante… Puede tardar unos segundos.','');
+  try{
+    let text='';
+    if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))text=await loadPdfText(file);
+    else if(file.type.startsWith('image/'))text=await extractImageText(file);
+    else throw new Error('Formato no compatible. Usa PDF, JPG, PNG o WEBP.');
+    if(!text.trim())throw new Error('No se detectó texto. Intenta con una captura más nítida o completa los campos manualmente.');
+    const fields=guessReservationFields(text);const form=$('reservationForm');
+    Object.entries(fields).forEach(([k,v])=>setField(form,k,v));
+    setField(form,'source_text',text);
+    if(fields.airline==='LATAM Airlines')setField(form,'manage_url','https://www.latamairlines.com/');
+    else if(fields.airline==='Avianca')setField(form,'manage_url','https://www.avianca.com/');
+    else if(fields.airline==='Copa Airlines')setField(form,'manage_url','https://www.copaair.com/');
+    form.classList.remove('hidden');
+    show($('extractMsg'),'Lectura terminada. Revisa y corrige los campos: el reconocimiento automático puede cometer errores.','ok');
+  }catch(err){show($('extractMsg'),'No se pudo extraer la información: '+err.message,'error');}
+  finally{button.disabled=false;}
+};
+function reservationText(r){
+  const manage=r.manage_url||'Página oficial de la aerolínea';
+  const access=`\n\n🔎 *¿CÓMO CONSULTAR TU RESERVA?*\n1. Ingresa a ${manage}\n2. Selecciona «Mis viajes», «Gestionar reserva» o equivalente.\n3. Introduce el código de reserva: *${r.pnr}*\n4. Ingresa el apellido: *${r.surname}*\n5. Consulta los detalles de tu viaje.`;
+  return `✈️ *STALYN TRAVEL E.I.R.L.*\n━━━━━━━━━━━━━━━━━━\n🎉 *¡TU RESERVA ESTÁ CONFIRMADA!*\n\nEstimado(a) *${r.passenger}*:\n\n🎫 *DATOS DE LA RESERVA*\nAerolínea: ${r.airline}\nCódigo de reserva (PNR): *${r.pnr}*${r.ticket_number?'\nNúmero de ticket: '+r.ticket_number:''}\nEstado: CONFIRMADA\n\n✈️ *ITINERARIO DE VUELO*\n${r.itinerary}${access}\n\n📌 *CONDICIONES DE LA RESERVA*\n${r.conditions||'No se permiten devoluciones ni reembolsos del importe del pasaje. Se permiten únicamente cambios sujetos a las condiciones de la tarifa.'}\n\n⚠️ Verifica que los nombres y apellidos coincidan con tu documento y consulta las condiciones de equipaje de tu tarifa.\n\n💙 *¡GRACIAS POR VIAJAR CON STALYN TRAVEL!*\n🌐 www.stalyntravel.com\n📧 ventas@stalyntravel.com\n_Viajamos contigo, hacemos realidad tus destinos._`;
+}
+$('reservationForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!currentUser){show($('reservationMsg'),'Tu sesión no está activa.','error');return;}
+  const v=Object.fromEntries(new FormData(e.target).entries());
+  const record={passenger:v.passenger.trim(),pnr:v.pnr.trim().toUpperCase(),airline:v.airline.trim(),surname:v.surname.trim(),ticket_number:v.ticket_number.trim()||null,manage_url:v.manage_url.trim()||null,itinerary:v.itinerary.trim(),conditions:v.conditions.trim(),created_by:currentUser.id};
+  const button=e.submitter;if(button)button.disabled=true;
+  try{
+    const {data,error}=await supabase.from('reservations').insert(record).select().single();
+    if(error)throw error;
+    latestReservation=record;latestReservationText=reservationText(record);
+    $('reservationPreview').textContent=latestReservationText;$('reservationGenerated').classList.remove('hidden');
+    show($('reservationMsg'),'Confirmación guardada correctamente. Código interno: '+data.id.slice(0,8).toUpperCase(),'ok');
+    await loadReservations();
+  }catch(err){show($('reservationMsg'),'No se pudo guardar la confirmación: '+err.message+' Si es la primera vez, ejecuta el archivo sql/reservations.sql en Supabase.','error');}
+  finally{if(button)button.disabled=false;}
+});
+$('copyReservation').onclick=async()=>{try{await navigator.clipboard.writeText(latestReservationText);show($('reservationMsg'),'Mensaje copiado. Ya puedes pegarlo en WhatsApp.','ok');}catch{show($('reservationMsg'),'No se pudo copiar automáticamente. Selecciona el texto de la vista previa.','error');}};
+$('waReservation').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(latestReservationText),'_blank');
+$('pdfReservation').onclick=()=>window.print();
+$('refreshReservations').onclick=loadReservations;
+async function loadReservations(){
+  if(!currentUser||!supabase)return;
+  $('reservationsHistory').innerHTML='<p class="muted">Cargando confirmaciones…</p>';
+  const {data,error}=await supabase.from('reservations').select('id,passenger,pnr,airline,itinerary,created_at,created_by').order('created_at',{ascending:false}).limit(100);
+  if(error){$('reservationsHistory').innerHTML='<div class="notice error">No se pudo cargar el historial: '+escapeHtml(error.message)+'. Si aún no creaste la tabla, ejecuta sql/reservations.sql en Supabase.</div>';return;}
+  if(!data?.length){$('reservationsHistory').innerHTML='<p class="muted">Todavía no hay confirmaciones guardadas.</p>';return;}
+  $('reservationsHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Pasajero</th><th>PNR</th><th>Aerolínea</th><th>Fecha de registro</th></tr></thead><tbody>'+data.map(r=>`<tr><td><strong>${escapeHtml(r.passenger)}</strong></td><td>${escapeHtml(r.pnr)}</td><td>${escapeHtml(r.airline)}</td><td>${new Date(r.created_at).toLocaleString('es-PE')}</td></tr>`).join('')+'</tbody></table></div>';
+}
 
 async function initialize(){
   try{
