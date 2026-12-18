@@ -1,13 +1,19 @@
+
 {
   "name": "cotizador-stalyn-travel",
   "version": "1.0.0",
   "private": true,
   "description": "Cotizador privado de vuelos para STALYN TRAVEL E.I.R.L.",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-  "@supabase/supabase-js": "^2.49.1",
-  "express": "^4.21.2",
-  "ws": "^8.18.0"
+    "@supabase/supabase-js": "^2.49.1",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
   }
+}
