@@ -1,14 +1,20 @@
 const express = require('express');
 const path = require('path');
+const ws = require('ws');
 const { createClient } = require('@supabase/supabase-js');
-
 const app = express();
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const { SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, PORT = 3000 } = process.env;
 const configured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_SERVICE_ROLE_KEY);
-const adminClient = configured ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { autoRefreshToken: false, persistSession: false } }) : null;
+const adminClient = configured
+  ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      realtime: {
+        transport: ws
+      }
+    })
+  : null;
 
 app.get('/api/config', (_req, res) => {
   res.json({ configured: Boolean(SUPABASE_URL && SUPABASE_ANON_KEY), supabaseUrl: SUPABASE_URL || '', supabaseAnonKey: SUPABASE_ANON_KEY || '' });
