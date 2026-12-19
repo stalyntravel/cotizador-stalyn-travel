@@ -746,10 +746,6 @@ function guessReservationFields(rawText){
     /BOOKING\s+REF\.?\/?CODIGO\s+DE\s+RESERVA\s*:\s*C1\/?([A-Z0-9]{5,8})/i
   ];
   for(const re of pnrPatterns){const m=clean.match(re);if(m){pnr=m[1].toUpperCase();break;}}
-  if(!pnr && airline==='JetSMART'){
-    const m=clean.match(/CONFIRMACI[ÓO]N\s+RESERVA\s*[:#-]?\s*([A-Z0-9]{6})/i);
-    if(m)pnr=m[1].toUpperCase();
-  }
   if(!pnr && airline==='SKY Airline'){
     const afterTicket=clean.match(/\b\d{13}\s+([A-Z0-9]{6})\b/i);
     const m=clean.match(/C[oó]digo\s+De\s+Reserva[\s\S]{0,160}?\bLIAOTR\b/i);
@@ -766,11 +762,17 @@ function guessReservationFields(rawText){
     if(!m)m=clean.match(/(?:Documento\s+de\s+Identificaci[oó]n)\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ' -]{3,}?)\s+(?:Adulto|Niño|Nino|Infante)\b/i);
     if(m)passenger=m[1].trim();
   } else if(airline==='JetSMART'){
-    let m=clean.match(/NOMBRE\s+PASAJERO\s+(.{4,100}?)\s+(?:ID\s+PASAJERO|N[°ºº]\s*TICKET|FECHA\s+EMISI[ÓO]N)/i);
-    if(m)passenger=m[1].replace(/[^A-ZÁÉÍÓÚÑ' -]/gi,' ').replace(/\s+/g,' ').trim();
-    if(!passenger){
-      m=clean.match(/MR\s+([A-ZÁÉÍÓÚÑ]+(?:\s+[A-ZÁÉÍÓÚÑ]+){2,5})/i);
-      if(m)passenger=m[0].trim();
+    // JetSMART OCR: nombre repartido en varias líneas dentro de PASAJERO 1.
+    const passengerBlock=(raw.match(/PASAJERO\\s*1([\\s\\S]*?)(?:DETALLE\\s+RESERVA|DETALLE\\s+DEL\\s+VUELO)/i)||[])[1]||'';
+    if(passengerBlock){
+      const nameText=passengerBlock
+        .replace(/NOMBRE|FECHA|PASAJERO|ID|TICKET|EMISI[ÓO]N|N[°ºE]+/gi,' ')
+        .replace(/\\bMR\\b|\\bMRS\\b|\\bMS\\b|\\bADULTO\\b/gi,' ')
+        .replace(/\\b\\d+\\b/g,' ')
+        .replace(/[^A-ZÁÉÍÓÚÜÑ' -]/gi,' ')
+        .replace(/\\s+/g,' ').trim();
+      const words=nameText.split(' ').filter(w=>w.length>1);
+      if(words.length>=2) passenger=words.join(' ').toUpperCase();
     }
   } else if(airline==='SKY Airline'){
     const m=clean.match(/NOMBRE\s+DEL\s+PASAJERO\s+([A-ZÁÉÍÓÚÑ]+\/[A-ZÁÉÍÓÚÑ]+(?:\s+[A-Z]+)?)/i) ||
@@ -828,16 +830,13 @@ function guessReservationFields(rawText){
       if(dates.length>=1&&times.length>=2)addLeg(`Vuelo H2 ${fm[1]}${route?' · '+route:''} · ${dates[0]} · ${times[0]} – ${times[1]}`);
     }
   } else if(airline==='JetSMART'){
-    // JetSMART: tomar el número únicamente de la etiqueta de vuelo, nunca del nombre del archivo.
-    const fm=clean.match(/(?:\*\s*)?VUELO\s+(JA\s?\d{3,4})\b/i);
-    const dm=clean.match(/(?:Fecha\s*:\s*|Fecha\s+del\s+vuelo\s*:?\s*)(\d{2}\/\d{2}\/\d{4})/i);
+    const fm=clean.match(/\b(JA\s?\d{3,4})\b/i);
+    const dm=clean.match(/(?:Fecha|Fecha\s+del\s+vuelo)\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
     const dep=clean.match(/Hora\s+de\s+salida\s*:\s*([01]?\d|2[0-3]):([0-5]\d)/i);
     const arr=clean.match(/Hora\s+de\s+llegada\s*:\s*([01]?\d|2[0-3]):([0-5]\d)/i);
     const codes=[...clean.matchAll(/\b(MDE|BOG|PIU|LIM|AQP|CTG|CLO|SMR|ADZ)\b/g)].map(x=>x[1]);
-    const uniqueCodes=codes.filter((c,i)=>i===0||c!==codes[i-1]);
-    const route=uniqueCodes.length>=2?`${cityByCode[uniqueCodes[0]]||uniqueCodes[0]} (${uniqueCodes[0]}) – ${cityByCode[uniqueCodes[1]]||uniqueCodes[1]} (${uniqueCodes[1]})`:'';
+    const route=codes.length>=2?`${cityByCode[codes[0]]||codes[0]} (${codes[0]}) – ${cityByCode[codes[1]]||codes[1]} (${codes[1]})`:'';
     if(fm&&dm&&dep&&arr)addLeg(`Vuelo ${fm[1].replace(/\s/g,'').toUpperCase()}${route?' · '+route:''} · ${dm[1]} · ${dep[1]}:${dep[2]} – ${arr[1]}:${arr[2]}`);
-    else if(fm)addLeg(`Vuelo ${fm[1].replace(/\s/g,'').toUpperCase()} · Revisión manual necesaria`);
   } else if(airline==='Star Perú'){
     for(let i=0;i<lines.length;i++){
       const fm=lines[i].match(/\b2I\s*(\d{3,4})\b/i);if(!fm)continue;
@@ -921,7 +920,7 @@ $('extractReservation').onclick=async()=>{
       if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')) text=await loadPdfText(file);
       else if(file.type.startsWith('image/')) text=await extractImageText(file);
       else throw new Error('Formato no compatible en '+file.name+'. Usa PDF, JPG, PNG o WEBP.');
-      if(text.trim()) parts.push(`\\n\\n${text.trim()}`);
+      if(text.trim()) parts.push(`\\n\\n===== ARCHIVO ${i+1}: ${file.name} =====\\n${text.trim()}`);
     }
     const combinedText=parts.join('\\n');
     if(!combinedText.trim())throw new Error('No se detectó texto en los archivos. Intenta con documentos más nítidos o completos.');
