@@ -233,8 +233,8 @@ body{background:#fff}
         <div class="uploadbox no-print">
           <div class="field">
             <label for="reservationFile"><strong>1. Cargar comprobante (PDF, JPG o PNG)</strong></label>
-            <input id="reservationFile" type="file" accept="application/pdf,image/png,image/jpeg,image/webp">
-            <span class="help">El archivo se procesa en tu navegador; no se almacena ni se envía al servidor. En PDF se leerá el texto y, si es escaneado, se intentará OCR.</span>
+            <input id="reservationFile" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp">
+            <span class="help">Puedes seleccionar varios PDF o capturas de una misma reserva. Se analizarán juntos en tu navegador; no se almacenan ni se envían al servidor. En PDF se leerá el texto y, si es escaneado, se intentará OCR.</span>
           </div>
           <div class="actions"><button type="button" id="extractReservation" class="primary">Extraer información</button></div>
           <div id="extractMsg" class="notice hidden"></div>
@@ -733,7 +733,7 @@ function guessReservationFields(rawText){
 
   const pnr=(clean.match(/(?:c[oó]d(?:igo)?\.?\s*(?:de\s*)?reserva|reservation\s*code|booking\s*reference|localizador|record\s*locator|PNR)\s*[:#-]?\s*([A-Z0-9]{5,8})/i)||[])[1]||'';
   const ticket=(clean.match(/(?:e[- ]?ticket|ticket\s*(?:number|n[uú]mero)|n[uú]mero\s*de\s*ticket)\s*[:#-]?\s*([0-9 -]{10,20})/i)||[])[1]||'';
-  const airlines=[['LATAM','LATAM Airlines'],['AVIANCA','Avianca'],['JETSMART','JetSMART'],['SKY AIRLINE','SKY Airline'],['COPA','Copa Airlines'],['AEROLINEAS ARGENTINAS','Aerolíneas Argentinas'],['IBERIA','Iberia'],['AIR EUROPA','Air Europa'],['WINGO','Wingo']];
+  const airlines=[['LATAM','LATAM Airlines'],['JETSMART','JetSMART'],['SKY AIRLINE','SKY Airline'],['SKY','SKY Airline'],['STAR PERU','Star Perú'],['STARPERU','Star Perú'],['AVIANCA','Avianca'],['COPA','Copa Airlines'],['AEROLINEAS ARGENTINAS','Aerolíneas Argentinas'],['IBERIA','Iberia'],['AIR EUROPA','Air Europa'],['WINGO','Wingo']];
   const airline=(airlines.find(([k])=>upper.includes(k))||[])[1]||'';
 
   // LATAM e-ticket text can be flattened: "Nombre Pasajero Tipo de pasajero
@@ -829,20 +829,29 @@ async function extractImageText(file){
   return result.data.text||'';
 }
 $('extractReservation').onclick=async()=>{
-  const file=$('reservationFile').files[0];
-  if(!file){show($('extractMsg'),'Primero selecciona un PDF o una imagen.','error');return;}
+  const files=Array.from($('reservationFile').files||[]);
+  if(!files.length){show($('extractMsg'),'Primero selecciona uno o varios PDF o imágenes.','error');return;}
   const button=$('extractReservation');button.disabled=true;
-  show($('extractMsg'),'Leyendo el comprobante… Puede tardar unos segundos.','');
+  show($('extractMsg'),`Leyendo ${files.length} archivo(s)… Puede tardar unos segundos.`, '');
   try{
-    let text='';
-    if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf'))text=await loadPdfText(file);
-    else if(file.type.startsWith('image/'))text=await extractImageText(file);
-    else throw new Error('Formato no compatible. Usa PDF, JPG, PNG o WEBP.');
-    if(!text.trim())throw new Error('No se detectó texto. Intenta con una captura más nítida o completa los campos manualmente.');
-    const fields=guessReservationFields(text);const form=$('reservationForm');
+    const parts=[];
+    for(let i=0;i<files.length;i++){
+      const file=files[i];
+      let text='';
+      if(file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')) text=await loadPdfText(file);
+      else if(file.type.startsWith('image/')) text=await extractImageText(file);
+      else throw new Error('Formato no compatible en '+file.name+'. Usa PDF, JPG, PNG o WEBP.');
+      if(text.trim()) parts.push(`\\n\\n===== ARCHIVO ${i+1}: ${file.name} =====\\n${text.trim()}`);
+    }
+    const combinedText=parts.join('\\n');
+    if(!combinedText.trim())throw new Error('No se detectó texto en los archivos. Intenta con documentos más nítidos o completos.');
+    const fields=guessReservationFields(combinedText);const form=$('reservationForm');
     Object.entries(fields).forEach(([k,v])=>setField(form,k,v));
-    setField(form,'source_text',text);
+    setField(form,'source_text',combinedText);
     if(fields.airline==='LATAM Airlines')setField(form,'manage_url','https://www.latamairlines.com/');
+    else if(fields.airline==='JetSMART')setField(form,'manage_url','https://jetsmart.com/');
+    else if(fields.airline==='SKY Airline')setField(form,'manage_url','https://www.skyairline.com/');
+    else if(fields.airline==='Star Perú')setField(form,'manage_url','https://www.starperu.com/');
     else if(fields.airline==='Avianca')setField(form,'manage_url','https://www.avianca.com/');
     else if(fields.airline==='Copa Airlines')setField(form,'manage_url','https://www.copaair.com/');
     form.classList.remove('hidden');
@@ -851,8 +860,8 @@ $('extractReservation').onclick=async()=>{
     if(!fields.pnr)missing.push('código de reserva');
     if(!fields.itinerary)missing.push('tramos del itinerario');
     show($('extractMsg'),missing.length
-      ? 'Lectura parcial. No se detectó: '+missing.join(', ')+'. Revisa el texto reconocido y completa esos campos manualmente.'
-      : 'Lectura terminada. Se detectaron pasajero, reserva e itinerario. Revisa los campos antes de guardar.',
+      ? `Se analizaron ${files.length} archivo(s). Lectura parcial: falta detectar ${missing.join(', ')}. Revisa los campos antes de guardar.`
+      : `Se analizaron ${files.length} archivo(s) en conjunto. Se detectaron pasajero, reserva e itinerario. Revisa los campos antes de guardar.`,
       missing.length?'':'ok');
   }catch(err){show($('extractMsg'),'No se pudo extraer la información: '+err.message,'error');}
   finally{button.disabled=false;}
