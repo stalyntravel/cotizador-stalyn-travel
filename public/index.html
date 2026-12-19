@@ -130,6 +130,7 @@ body{background:#fff}
       <button class="active" data-page="new">＋ Nueva cotización</button>
       <button data-page="history">▤ Historial</button>
       <button data-page="reservations">✈ Confirmaciones</button>
+      <button data-page="liquidations">▤ Liquidaciones</button>
       <button id="usersNav" data-page="users" class="hidden">♙ Vendedores</button>
     </nav>
 
@@ -272,6 +273,55 @@ Vuelo LA2319 · Lima (LIM) – Arequipa (AQP) · 19:50 – 21:20"></textarea></d
         <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
         <div class="row"><h3 style="margin:0">Historial de confirmaciones</h3><button type="button" id="refreshReservations" class="secondary">Actualizar</button></div>
         <div id="reservationsHistory" style="margin-top:12px"><p class="muted">Abre este módulo para cargar tus confirmaciones.</p></div>
+      </section>
+
+      <section id="page-liquidations" class="hidden">
+        <h2>Liquidaciones de cobranza</h2>
+        <p class="sub">Registra el cobro al cliente, separa el servicio de agencia y controla las entregas a proveedores.</p>
+        <div class="notice">Documento de control interno. No sustituye comprobantes de pago ni determina por sí solo el tratamiento tributario. Valida los conceptos y la nota legal con tu contador.</div>
+        <div class="statline">
+          <div class="statbox"><span class="muted">Cobrado este mes (PEN)</span><b id="liqStatCollected">S/ 0.00</b></div>
+          <div class="statbox"><span class="muted">Servicio agencia (PEN)</span><b id="liqStatFee">S/ 0.00</b></div>
+          <div class="statbox"><span class="muted">Pagado a proveedores (PEN)</span><b id="liqStatPaid">S/ 0.00</b></div>
+          <div class="statbox"><span class="muted">Pendiente proveedor (PEN)</span><b id="liqStatPending">S/ 0.00</b></div>
+        </div>
+        <h3>Nueva liquidación</h3>
+        <form id="liquidationForm">
+          <div class="grid">
+            <div class="field"><label>Fecha de emisión *</label><input name="issue_date" type="date" required></div>
+            <div class="field"><label>Cliente / empresa *</label><input name="customer_name" required></div>
+            <div class="field"><label>DNI / RUC</label><input name="customer_document"></div>
+            <div class="field"><label>Pasajero(s)</label><input name="passengers"></div>
+            <div class="field"><label>Correo / teléfono</label><input name="contact"></div>
+            <div class="field"><label>Aerolínea / servicio</label><input name="service_name" placeholder="LATAM, hotel, traslado…"></div>
+            <div class="field"><label>Ruta / descripción</label><input name="route_description"></div>
+            <div class="field"><label>PNR / reserva</label><input name="booking_code"></div>
+            <div class="field"><label>N.º E-ticket / documento</label><input name="ticket_number"></div>
+            <div class="field"><label>Proveedor principal</label><input name="provider_name" placeholder="Consolidador, aerolínea, hotel…"></div>
+            <div class="field"><label>Moneda *</label><select name="currency"><option value="PEN">PEN – Sol peruano</option><option value="USD">USD – Dólar estadounidense</option><option value="COP">COP – Peso colombiano</option></select></div>
+            <div class="field"><label>Tipo de cambio</label><input name="exchange_rate" type="number" min="0" step="0.0001" placeholder="Ej. 3.523"></div>
+            <div class="field"><label>Total cobrado al cliente *</label><input name="total_collected" type="number" min="0.01" step="0.01" required></div>
+            <div class="field"><label>Importe destinado a terceros *</label><input name="third_party_amount" type="number" min="0" step="0.01" required></div>
+            <div class="field"><label>Servicio / comisión de agencia *</label><input name="agency_fee" type="number" min="0" step="0.01" required></div>
+            <div class="field"><label>Forma de pago del cliente</label><select name="payment_method"><option>Transferencia bancaria</option><option>Plin</option><option>Yape</option><option>Tarjeta / link de pago</option><option>Efectivo</option><option>Otro</option></select></div>
+            <div class="field"><label>Cuenta / plataforma receptora</label><input name="receiving_account" placeholder="BCP, Interbank, Plin…"></div>
+            <div class="field"><label>N.º operación de cobro</label><input name="collection_operation"></div>
+            <div class="field full"><label>Documento de sustento / referencia</label><input name="support_document" placeholder="N.º de boleto, factura del proveedor o referencia"></div>
+            <div class="field full"><label>Observaciones</label><textarea name="notes"></textarea></div>
+          </div>
+          <p class="muted" id="liqCalculation">La diferencia entre el cobro, los fondos de terceros y el servicio de agencia debe ser S/ 0.00.</p>
+          <div class="actions"><button class="primary">Guardar liquidación</button><button type="reset" class="secondary">Limpiar</button></div>
+        </form>
+        <div id="liquidationMsg" class="notice hidden"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
+        <div class="row"><h3 style="margin:0">Historial y cierre mensual</h3><button type="button" id="refreshLiquidations" class="secondary">Actualizar</button></div>
+        <div class="filters no-print">
+          <div class="field"><label>Mes del informe</label><input id="liqMonth" type="month"></div>
+          <div class="field"><label>Buscar cliente / PNR / proveedor</label><input id="liqSearch" type="search" placeholder="Buscar…"></div>
+          <div class="field"><label>Moneda</label><select id="liqCurrency"><option value="">Todas</option><option>PEN</option><option>USD</option><option>COP</option></select></div>
+          <div class="field"><label>&nbsp;</label><button type="button" id="exportLiqCsv" class="secondary">Exportar Excel (CSV)</button></div>
+        </div>
+        <div id="liquidationsHistory"></div>
       </section>
 
       <section id="page-users" class="hidden">
@@ -594,9 +644,10 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['new','history','reservations','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['new','history','reservations','liquidations','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='history')loadHistory();
     if(b.dataset.page==='reservations')loadReservations();
+    if(b.dataset.page==='liquidations')loadLiquidations();
   };
 });
 
@@ -977,6 +1028,100 @@ async function loadReservations(){
   if(!data?.length){$('reservationsHistory').innerHTML='<p class="muted">Todavía no hay confirmaciones guardadas.</p>';return;}
   $('reservationsHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Pasajero</th><th>PNR</th><th>Aerolínea</th><th>Fecha de registro</th></tr></thead><tbody>'+data.map(r=>`<tr><td><strong>${escapeHtml(r.passenger)}</strong></td><td>${escapeHtml(r.pnr)}</td><td>${escapeHtml(r.airline)}</td><td>${new Date(r.created_at).toLocaleString('es-PE')}</td></tr>`).join('')+'</tbody></table></div>';
 }
+
+// --- Liquidaciones de cobranza ---
+let liquidationRows=[];
+let providerPaymentRows=[];
+const todayISO=()=>new Date().toISOString().slice(0,10);
+const fmtAmount=(n,c)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:c||'PEN',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
+function updateLiqCalculation(){
+  const f=$('liquidationForm'); if(!f)return;
+  const v=Object.fromEntries(new FormData(f).entries());
+  const total=Number(v.total_collected||0),third=Number(v.third_party_amount||0),fee=Number(v.agency_fee||0);
+  const diff=total-third-fee;
+  const c=v.currency||'PEN';
+  $('liqCalculation').textContent=`Comprobación: ${fmtAmount(total,c)} − ${fmtAmount(third,c)} − ${fmtAmount(fee,c)} = ${fmtAmount(diff,c)}. La diferencia debe ser 0.00 para guardar.`;
+  $('liqCalculation').style.color=Math.abs(diff)<0.011?'#21643b':'#9c2626';
+}
+$('liquidationForm').querySelectorAll('input,select,textarea').forEach(el=>el.addEventListener('input',updateLiqCalculation));
+$('liquidationForm').elements.issue_date.value=todayISO();
+$('liqMonth').value=todayISO().slice(0,7);
+$('liquidationForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!currentUser||!supabase)return;
+  const v=Object.fromEntries(new FormData(e.target).entries());
+  const total=Number(v.total_collected),third=Number(v.third_party_amount),fee=Number(v.agency_fee);
+  if(Math.abs(total-third-fee)>0.01){show($('liquidationMsg'),'Los importes no cuadran. El total cobrado debe ser igual a fondos de terceros más servicio de agencia.','error');return;}
+  const record={issue_date:v.issue_date,customer_name:v.customer_name.trim(),customer_document:v.customer_document||null,passengers:v.passengers||null,contact:v.contact||null,service_name:v.service_name||null,route_description:v.route_description||null,booking_code:v.booking_code||null,ticket_number:v.ticket_number||null,provider_name:v.provider_name||null,currency:v.currency,exchange_rate:v.exchange_rate?Number(v.exchange_rate):null,total_collected:total,third_party_amount:third,agency_fee:fee,payment_method:v.payment_method||null,receiving_account:v.receiving_account||null,collection_operation:v.collection_operation||null,support_document:v.support_document||null,notes:v.notes||null,created_by:currentUser.id};
+  const btn=e.submitter;if(btn)btn.disabled=true;
+  try{
+    const {data,error}=await supabase.from('collection_liquidations').insert(record).select().single();
+    if(error)throw error;
+    show($('liquidationMsg'),'Liquidación guardada. Número: '+data.document_number,'ok');
+    e.target.reset();e.target.elements.issue_date.value=todayISO();updateLiqCalculation();
+    await loadLiquidations();
+    printLiquidation(data,[]);
+  }catch(err){show($('liquidationMsg'),'No se pudo guardar: '+err.message+'. Comprueba que ejecutaste sql/liquidations.sql en Supabase.','error');}
+  finally{if(btn)btn.disabled=false;}
+});
+async function loadLiquidations(){
+  if(!currentUser||!supabase)return;
+  $('liquidationsHistory').innerHTML='<p class="muted">Cargando liquidaciones…</p>';
+  const {data,error}=await supabase.from('collection_liquidations').select('*').order('issue_date',{ascending:false}).limit(500);
+  if(error){$('liquidationsHistory').innerHTML='<div class="notice error">No se pudo cargar: '+escapeHtml(error.message)+'. Ejecuta sql/liquidations.sql en Supabase.</div>';return;}
+  liquidationRows=data||[];
+  const {data:payments,error:paymentsError}=await supabase.from('provider_payments').select('*').order('payment_date',{ascending:false}).limit(1000);
+  if(paymentsError){$('liquidationsHistory').innerHTML='<div class="notice error">No se pudieron cargar los pagos a proveedores: '+escapeHtml(paymentsError.message)+'. Revisa sql/liquidations.sql.</div>';return;}
+  providerPaymentRows=payments||[];renderLiquidations();
+}
+function renderLiquidations(){
+  const month=$('liqMonth').value,search=$('liqSearch').value.trim().toLowerCase(),currency=$('liqCurrency').value;
+  const rows=liquidationRows.filter(r=>(!month||String(r.issue_date).startsWith(month))&&(!currency||r.currency===currency)&&(!search||[r.customer_name,r.booking_code,r.provider_name,r.document_number,r.passengers].join(' ').toLowerCase().includes(search)));
+  const pen=rows.filter(r=>r.currency==='PEN');
+  $('liqStatCollected').textContent=fmtAmount(pen.reduce((a,r)=>a+Number(r.total_collected),0),'PEN');
+  $('liqStatFee').textContent=fmtAmount(pen.reduce((a,r)=>a+Number(r.agency_fee),0),'PEN');
+  const paidById=new Map();providerPaymentRows.forEach(p=>paidById.set(p.liquidation_id,(paidById.get(p.liquidation_id)||0)+Number(p.amount)));
+  const paidPen=pen.reduce((a,r)=>a+(r.currency==='PEN'?(paidById.get(r.id)||0):0),0);
+  const pendingPen=pen.reduce((a,r)=>a+Math.max(0,Number(r.third_party_amount)-(paidById.get(r.id)||0)),0);
+  $('liqStatPaid').textContent=fmtAmount(paidPen,'PEN');
+  $('liqStatPending').textContent=fmtAmount(pendingPen,'PEN');
+  if(!rows.length){$('liquidationsHistory').innerHTML='<p class="muted">No hay liquidaciones para los filtros seleccionados.</p>';return;}
+  $('liquidationsHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Documento / fecha</th><th>Cliente / reserva</th><th>Proveedor</th><th>Cobrado</th><th>Terceros</th><th>Servicio agencia</th><th>Estado proveedor</th><th>Acciones</th></tr></thead><tbody>'+rows.map(r=>`<tr><td><strong>${escapeHtml(r.document_number||'')}</strong><br>${escapeHtml(r.issue_date)}</td><td>${escapeHtml(r.customer_name)}<br><span class="muted">${escapeHtml(r.booking_code||'')}</span></td><td>${escapeHtml(r.provider_name||'Por asignar')}</td><td>${fmtAmount(r.total_collected,r.currency)}</td><td>${fmtAmount(r.third_party_amount,r.currency)}</td><td>${fmtAmount(r.agency_fee,r.currency)}</td><td>${fmtAmount(Math.max(0,Number(r.third_party_amount)-(providerPaymentRows.filter(p=>p.liquidation_id===r.id).reduce((a,p)=>a+Number(p.amount),0))),r.currency)} pendiente</td><td><button class="smallbtn" data-liq-pay="${escapeHtml(r.id)}">Registrar entrega</button> <button class="smallbtn" data-liq-print="${escapeHtml(r.id)}">Ver / PDF</button></td></tr>`).join('')+'</tbody></table></div>';
+  document.querySelectorAll('[data-liq-print]').forEach(b=>b.onclick=()=>{const r=liquidationRows.find(x=>x.id===b.dataset.liqPrint);if(r)printLiquidation(r,[]);});
+  document.querySelectorAll('[data-liq-pay]').forEach(b=>b.onclick=()=>registerProviderPayment(b.dataset.liqPay));
+}
+async function registerProviderPayment(id){
+  const r=liquidationRows.find(x=>x.id===id);if(!r)return;
+  const already=providerPaymentRows.filter(p=>p.liquidation_id===id).reduce((a,p)=>a+Number(p.amount),0);
+  const remaining=Math.max(0,Number(r.third_party_amount)-already);
+  if(remaining<=0.009){alert('Esta liquidación ya tiene registrado todo el importe destinado a proveedores.');return;}
+  const provider=prompt('Nombre del proveedor:',r.provider_name||'');if(provider===null)return;
+  const amountText=prompt(`Importe entregado pendiente: ${fmtAmount(remaining,r.currency)}.\nIntroduce el importe de esta entrega:`,remaining.toFixed(2));if(amountText===null)return;
+  const amount=Number(amountText.replace(',','.'));if(!Number.isFinite(amount)||amount<=0||amount>remaining+0.009){alert('Introduce un importe válido que no supere el saldo pendiente.');return;}
+  const method=prompt('Medio de pago (transferencia, tarjeta, etc.):','Transferencia bancaria');if(method===null)return;
+  const operation=prompt('Número de operación (opcional):','');if(operation===null)return;
+  const proof=prompt('Referencia o enlace del comprobante (opcional):','');if(proof===null)return;
+  const payload={liquidation_id:id,provider_name:provider.trim(),payment_date:todayISO(),amount,currency:r.currency,payment_method:method,operation_number:operation||null,proof_reference:proof||null,created_by:currentUser.id};
+  const {error}=await supabase.from('provider_payments').insert(payload);
+  if(error){alert('No se pudo registrar la entrega: '+error.message);return;}
+  await loadLiquidations();
+  show($('liquidationMsg'),'Entrega al proveedor registrada correctamente.','ok');
+}
+
+function printLiquidation(r,payments){
+  const esc=escapeHtml,cur=r.currency||'PEN',logo='/logo-stalyn-viajes.jpg';
+  const rows=[['Boleto / gasto por cuenta de tercero',r.support_document||r.ticket_number||'—',r.third_party_amount],['Cargo por servicio / gestión de agencia','Servicio de agencia',r.agency_fee]];
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Liquidación ${esc(r.document_number)}</title><style>body{font:13px Arial,sans-serif;color:#243247;margin:28px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #10243d;padding-bottom:12px}header img{width:150px;height:auto;object-fit:contain}h1{font-size:20px;color:#10243d;text-align:right;margin:0}.meta,.twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}.card{border:1px solid #d9e0e8;padding:12px}.label{color:#64748b;font-size:11px;text-transform:uppercase}.value{font-weight:bold;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#10243d;color:#fff}td,th{padding:10px;border:1px solid #d5dce5;text-align:left}td.num{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold;background:#eef2f7;padding:13px}.note{margin-top:28px;padding:12px;background:#f3f6fa;color:#526174;font-size:10px}@media print{body{margin:12mm}}</style></head><body><header><img src="${logo}" onerror="this.style.display='none'"><h1>LIQUIDACIÓN DE COBRANZA<br><small>${esc(r.document_number||'')}</small></h1></header><div class="meta"><div><b>STALYN TRAVEL E.I.R.L.</b><br>RUC: 20616947274<br>ventas@stalyntravel.com</div><div style="text-align:right">Fecha de emisión: <b>${esc(r.issue_date)}</b><br>Moneda: <b>${esc(cur)}</b><br>${r.exchange_rate?'Tipo de cambio: '+esc(r.exchange_rate):''}</div></div><div class="twocol"><div class="card"><div class="label">Datos del cliente / pagador</div><div class="value">${esc(r.customer_name)}</div>DNI / RUC: ${esc(r.customer_document||'—')}<br>Pasajero(s): ${esc(r.passengers||'—')}<br>Contacto: ${esc(r.contact||'—')}</div><div class="card"><div class="label">Datos del servicio</div><div class="value">${esc(r.service_name||'—')}</div>Ruta / descripción: ${esc(r.route_description||'—')}<br>PNR: ${esc(r.booking_code||'—')}<br>E-ticket: ${esc(r.ticket_number||'—')}<br>Proveedor: ${esc(r.provider_name||'—')}</div></div><table><thead><tr><th>Ítem</th><th>Descripción del concepto</th><th>Documento de sustento</th><th>Cant.</th><th>Importe ${esc(cur)}</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>1</td><td class="num">${fmtAmount(x[2],cur)}</td></tr>`).join('')}</tbody></table><p class="total">TOTAL COBRADO: ${fmtAmount(r.total_collected,cur)}</p><p><b>Forma de pago:</b> ${esc(r.payment_method||'—')} &nbsp; <b>Cuenta:</b> ${esc(r.receiving_account||'—')} &nbsp; <b>N.º operación:</b> ${esc(r.collection_operation||'—')}</p><p><b>Observaciones:</b> ${esc(r.notes||'—')}</p><div class="note">Documento de control y cobranza emitido por STALYN TRAVEL E.I.R.L. No constituye comprobante de pago ni sustituye los documentos emitidos por los proveedores. La clasificación tributaria de los conceptos debe ser validada por el contador de la empresa.</div><script>window.onload=()=>window.print()<\/script></body></html>`;
+  const w=window.open('','_blank');if(!w){alert('Permite las ventanas emergentes para generar el PDF.');return;}w.document.write(html);w.document.close();
+}
+$('refreshLiquidations').onclick=loadLiquidations;
+['liqMonth','liqSearch','liqCurrency'].forEach(id=>{$(id).addEventListener('input',renderLiquidations);$(id).addEventListener('change',renderLiquidations);});
+$('exportLiqCsv').onclick=()=>{
+  const month=$('liqMonth').value;const rows=liquidationRows.filter(r=>!month||String(r.issue_date).startsWith(month));
+  const cols=['document_number','issue_date','customer_name','customer_document','passengers','service_name','route_description','booking_code','provider_name','currency','total_collected','third_party_amount','agency_fee','payment_method','collection_operation'];
+  const csv=[cols.join(';'),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liquidaciones-'+(month||'historico')+'.csv';a.click();URL.revokeObjectURL(a.href);
+};
 
 async function initialize(){
   try{
