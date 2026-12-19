@@ -131,6 +131,7 @@ body{background:#fff}
       <button data-page="history">▤ Historial</button>
       <button data-page="reservations">✈ Confirmaciones</button>
       <button data-page="liquidations">▤ Liquidaciones</button>
+      <button id="financeNav" data-page="finance" class="hidden">▣ Control financiero</button>
       <button id="usersNav" data-page="users" class="hidden">♙ Vendedores</button>
     </nav>
 
@@ -324,6 +325,40 @@ Vuelo LA2319 · Lima (LIM) – Arequipa (AQP) · 19:50 – 21:20"></textarea></d
         <div id="liquidationsHistory"></div>
       </section>
 
+      <section id="page-finance" class="hidden">
+        <h2>Control financiero</h2>
+        <p class="sub">Caja y bancos de STALYN TRAVEL E.I.R.L. · Inicio del control: 18/12/2026.</p>
+        <div id="financeMessage" class="notice hidden"></div>
+        <div class="statline" id="financeTotals"></div>
+        <h3>Cuentas empresariales</h3>
+        <div id="financeAccounts" class="grid"></div>
+        <div class="notice">Plin está vinculado a Interbank: sus cobros se registran en Interbank PEN indicando “Plin” como canal. No se crea un saldo bancario duplicado. El saldo BCP se mantiene restringido hasta que confirmes su activación.</div>
+        <h3>Registrar movimiento</h3>
+        <form id="financeForm">
+          <div class="grid">
+            <div class="field"><label>Tipo de movimiento</label><select name="transaction_type" id="financeType"><option value="income">Ingreso</option><option value="expense">Gasto</option><option value="transfer">Transferencia entre cuentas propias</option></select></div>
+            <div class="field"><label>Fecha</label><input name="transaction_date" id="financeDate" type="date" required></div>
+            <div class="field"><label>Cuenta de origen / destino del ingreso</label><select name="account_id" id="financeAccount" required></select></div>
+            <div class="field hidden" id="financeDestinationWrap"><label>Cuenta de destino</label><select name="destination_account_id" id="financeDestination"></select></div>
+            <div class="field"><label>Importe</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+            <div class="field" id="financeChannelWrap"><label>Medio de recepción / pago</label><select name="payment_channel" id="financeChannel"><option value="Interbank - transferencia">Interbank - transferencia</option><option value="Plin">Plin</option><option value="BCP - transferencia">BCP - transferencia</option><option value="Tarjeta">Tarjeta</option><option value="Efectivo">Efectivo</option><option value="Otro">Otro</option></select></div>
+            <div class="field" id="financeCategoryWrap"><label>Categoría</label><select name="category" id="financeCategory"><option>Venta / servicio de agencia</option><option>Comisión de agencia</option><option>Gasto operativo</option><option>Publicidad</option><option>Movilidad</option><option>Comisión bancaria</option><option>Impuestos</option><option>Otro</option></select></div>
+            <div class="field"><label>¿Corresponde a fondos de terceros?</label><select name="third_party" id="financeThirdParty"><option value="false">No, dinero propio de la agencia</option><option value="true">Sí, dinero de terceros / proveedor</option></select></div>
+            <div class="field full"><label>Descripción / referencia</label><input name="description" maxlength="240" required placeholder="Ej. Pago de cliente, comisión bancaria, transferencia..."></div>
+          </div>
+          <div class="actions"><button class="primary" id="financeSaveBtn">Guardar movimiento</button><button class="secondary" type="reset">Limpiar</button><button class="secondary" type="button" id="activateBcpBtn">Confirmar activación de BCP</button></div>
+        </form>
+        <h3>Movimientos registrados</h3>
+        <div class="filters">
+          <div class="field"><label>Mes</label><input type="month" id="financeMonth"></div>
+          <div class="field"><label>Moneda</label><select id="financeCurrencyFilter"><option value="">Todas</option><option value="PEN">Soles (PEN)</option><option value="USD">Dólares (USD)</option></select></div>
+          <div class="field"><label>Tipo</label><select id="financeTypeFilter"><option value="">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option><option value="transfer">Transferencias</option></select></div>
+          <div class="field"><label>Buscar</label><input id="financeSearch" placeholder="Descripción o categoría"></div>
+        </div>
+        <div class="actions"><button type="button" class="secondary" id="financeRefresh">Actualizar</button><button type="button" class="secondary" id="financeExport">Exportar CSV</button></div>
+        <div id="financeHistory"></div>
+      </section>
+
       <section id="page-users" class="hidden">
         <h2>Administrar vendedores</h2>
         <p class="sub">Solo el administrador puede crear cuentas de vendedores.</p>
@@ -434,6 +469,7 @@ async function enterApp(){
   $('appView').classList.remove('hidden');
   $('who').textContent=(profile.full_name||user.email)+' · '+(profile.role==='admin'?'Administrador':'Vendedor');
   $('usersNav').classList.toggle('hidden',profile.role!=='admin');
+  $('financeNav').classList.toggle('hidden',profile.role!=='admin');
   $('sellerFilterWrap').classList.toggle('hidden',profile.role!=='admin');
   $('historySubtitle').textContent=profile.role==='admin'
     ?'Consulta las cotizaciones de todo el equipo.'
@@ -644,10 +680,11 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['new','history','reservations','liquidations','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['new','history','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='history')loadHistory();
     if(b.dataset.page==='reservations')loadReservations();
     if(b.dataset.page==='liquidations')loadLiquidations();
+    if(b.dataset.page==='finance')loadFinance();
   };
 });
 
@@ -1122,6 +1159,133 @@ $('exportLiqCsv').onclick=()=>{
   const csv=[cols.join(';'),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
   const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='liquidaciones-'+(month||'historico')+'.csv';a.click();URL.revokeObjectURL(a.href);
 };
+
+// --- Control financiero STALYN TRAVEL ---
+let financeAccounts=[];
+let financeTransactions=[];
+const FINANCE_START_DATE='2026-12-18';
+const FINANCE_ACCOUNT_SEEDS=[
+  {account_code:'INTERBANK_PEN',account_name:'Interbank empresarial - Soles',bank_name:'Interbank',currency:'PEN',opening_balance:281.10,opening_date:FINANCE_START_DATE,availability_status:'active',notes:'Cuenta empresarial principal. Plin está vinculado a esta cuenta.'},
+  {account_code:'INTERBANK_USD',account_name:'Interbank empresarial - Dólares',bank_name:'Interbank',currency:'USD',opening_balance:0,opening_date:FINANCE_START_DATE,availability_status:'active',notes:'Cuenta empresarial en dólares.'},
+  {account_code:'BCP_PEN',account_name:'BCP empresarial - Soles',bank_name:'BCP',currency:'PEN',opening_balance:460,opening_date:FINANCE_START_DATE,availability_status:'restricted',notes:'Saldo empresarial pendiente de activación y retiro de tarjeta.'}
+];
+const financeFmt=(n,c)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
+function financeBalance(account){
+  let balance=Number(account.opening_balance||0);
+  for(const t of financeTransactions){
+    if(t.currency!==account.currency)continue;
+    if(t.transaction_type==='income'&&t.account_id===account.id)balance+=Number(t.amount);
+    if(t.transaction_type==='expense'&&t.account_id===account.id)balance-=Number(t.amount);
+    if(t.transaction_type==='transfer'){
+      if(t.account_id===account.id)balance-=Number(t.amount);
+      if(t.destination_account_id===account.id)balance+=Number(t.amount);
+    }
+  }
+  return balance;
+}
+async function ensureFinanceAccounts(){
+  const seeds=FINANCE_ACCOUNT_SEEDS.map(a=>({...a,created_by:currentUser.id}));
+  const {error:upsertError}=await supabase.from('finance_accounts').upsert(seeds,{onConflict:'account_code',ignoreDuplicates:true});
+  if(upsertError)throw upsertError;
+  const {data,error}=await supabase.from('finance_accounts').select('*').order('account_code');
+  if(error)throw error;
+  financeAccounts=data||[];
+}
+async function loadFinance(){
+  if(!currentUser||!supabase||currentProfile?.role!=='admin')return;
+  $('financeHistory').innerHTML='<p class="muted">Cargando control financiero…</p>';
+  try{
+    await ensureFinanceAccounts();
+    const {data,error}=await supabase.from('finance_transactions').select('*').order('transaction_date',{ascending:false}).order('created_at',{ascending:false}).limit(2000);
+    if(error)throw error;
+    financeTransactions=data||[];
+    renderFinance();
+    $('financeMessage').classList.add('hidden');
+  }catch(err){
+    $('financeHistory').innerHTML='';
+    show($('financeMessage'),'No se pudo cargar el control financiero: '+err.message+'. Ejecuta primero sql/finance.sql en Supabase.','error');
+  }
+}
+function renderFinance(){
+  const activePen=financeAccounts.filter(a=>a.currency==='PEN'&&a.availability_status==='active').reduce((n,a)=>n+financeBalance(a),0);
+  const activeUsd=financeAccounts.filter(a=>a.currency==='USD'&&a.availability_status==='active').reduce((n,a)=>n+financeBalance(a),0);
+  const restrictedPen=financeAccounts.filter(a=>a.currency==='PEN'&&a.availability_status!=='active').reduce((n,a)=>n+financeBalance(a),0);
+  const monthForTotals=$('financeMonth').value;
+  const monthRows=financeTransactions.filter(t=>!monthForTotals||String(t.transaction_date).startsWith(monthForTotals));
+  const incomePen=monthRows.filter(t=>t.transaction_type==='income'&&t.currency==='PEN').reduce((n,t)=>n+Number(t.amount),0);
+  const expensePen=monthRows.filter(t=>t.transaction_type==='expense'&&t.currency==='PEN').reduce((n,t)=>n+Number(t.amount),0);
+  $('financeTotals').innerHTML=`<div class="statbox"><span class="muted">Disponible en PEN</span><b>${financeFmt(activePen,'PEN')}</b></div><div class="statbox"><span class="muted">Disponible en USD</span><b>${financeFmt(activeUsd,'USD')}</b></div><div class="statbox"><span class="muted">Saldo restringido</span><b>${financeFmt(restrictedPen,'PEN')}</b></div><div class="statbox"><span class="muted">Ingresos PEN del mes</span><b>${financeFmt(incomePen,'PEN')}</b></div><div class="statbox"><span class="muted">Gastos PEN del mes</span><b>${financeFmt(expensePen,'PEN')}</b></div>`;
+  $('financeAccounts').innerHTML=financeAccounts.map(a=>`<div class="statbox"><span class="muted">${escapeHtml(a.account_name)}</span><b>${financeFmt(financeBalance(a),a.currency)}</b><span class="status ${a.availability_status==='active'?'status-confirmada':'status-pendiente'}">${a.availability_status==='active'?'Activa':'Pendiente de activación'}</span>${a.account_code==='INTERBANK_PEN'?'<div class="muted">Plin se registra dentro de esta cuenta.</div>':''}</div>`).join('');
+  const usable=financeAccounts.filter(a=>a.availability_status==='active');
+  const options=usable.map(a=>`<option value="${a.id}">${escapeHtml(a.account_name)} (${a.currency})</option>`).join('');
+  $('financeAccount').innerHTML=options;
+  $('financeDestination').innerHTML=options;
+  const month=$('financeMonth').value,cur=$('financeCurrencyFilter').value,type=$('financeTypeFilter').value,search=$('financeSearch').value.trim().toLowerCase();
+  const rows=financeTransactions.filter(t=>(!month||String(t.transaction_date).startsWith(month))&&(!cur||t.currency===cur)&&(!type||t.transaction_type===type)&&(!search||[t.description,t.category,t.payment_channel].join(' ').toLowerCase().includes(search)));
+  if(!rows.length){$('financeHistory').innerHTML='<p class="muted">No hay movimientos para los filtros seleccionados.</p>';return;}
+  const accountName=id=>financeAccounts.find(a=>a.id===id)?.account_name||'Cuenta';
+  $('financeHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Cuenta</th><th>Detalle</th><th>Canal</th><th>Importe</th><th>Fondos</th></tr></thead><tbody>'+rows.map(t=>{const label=t.transaction_type==='income'?'Ingreso':t.transaction_type==='expense'?'Gasto':'Transferencia';const detail=t.transaction_type==='transfer'?accountName(t.account_id)+' → '+accountName(t.destination_account_id):t.description;return `<tr><td>${escapeHtml(t.transaction_date)}</td><td>${label}</td><td>${escapeHtml(accountName(t.account_id))}</td><td>${escapeHtml(detail)}${t.category?'<br><span class="muted">'+escapeHtml(t.category)+'</span>':''}</td><td>${escapeHtml(t.payment_channel||'—')}</td><td>${financeFmt(t.amount,t.currency)}</td><td>${t.third_party?'Terceros':'Agencia'}</td></tr>`;}).join('')+'</tbody></table></div>';
+}
+function updateFinanceForm(){
+  const transfer=$('financeType').value==='transfer';
+  $('financeDestinationWrap').classList.toggle('hidden',!transfer);
+  $('financeChannelWrap').classList.toggle('hidden',transfer);
+  $('financeCategoryWrap').classList.toggle('hidden',transfer);
+  $('financeThirdParty').disabled=transfer;
+  if(transfer)$('financeThirdParty').value='false';
+  const account=financeAccounts.find(a=>a.id===$('financeAccount').value);
+  if(account&&$('financeType').value!=='transfer'){
+    const channel=$('financeChannel');
+    if(account.account_code==='INTERBANK_PEN'&&channel.value==='BCP - transferencia')channel.value='Interbank - transferencia';
+    if(account.account_code==='BCP_PEN'&&channel.value==='Interbank - transferencia')channel.value='BCP - transferencia';
+  }
+}
+$('financeType').addEventListener('change',updateFinanceForm);
+$('financeAccount').addEventListener('change',updateFinanceForm);
+$('financeForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(!currentUser||currentProfile?.role!=='admin')return;
+  const v=Object.fromEntries(new FormData(e.target).entries());
+  const account=financeAccounts.find(a=>a.id===v.account_id);
+  const amount=Number(v.amount);
+  if(!account||account.availability_status!=='active'){show($('financeMessage'),'Selecciona una cuenta activa.','error');return;}
+  if(!Number.isFinite(amount)||amount<=0){show($('financeMessage'),'Introduce un importe mayor que cero.','error');return;}
+  if((v.transaction_type==='expense'||v.transaction_type==='transfer')&&financeBalance(account)+0.001<amount){show($('financeMessage'),'El importe supera el saldo disponible de esa cuenta.','error');return;}
+  const record={transaction_date:v.transaction_date,transaction_type:v.transaction_type,account_id:v.account_id,destination_account_id:null,amount,currency:account.currency,category:v.transaction_type==='transfer'?null:(v.category||null),description:v.description.trim(),payment_channel:v.transaction_type==='transfer'?'Transferencia interna':(v.payment_channel||null),third_party:v.transaction_type==='transfer'?false:v.third_party==='true',created_by:currentUser.id};
+  if(v.transaction_type==='transfer'){
+    const destination=financeAccounts.find(a=>a.id===v.destination_account_id);
+    if(!destination||destination.availability_status!=='active'||destination.id===account.id||destination.currency!==account.currency){show($('financeMessage'),'La cuenta de destino debe estar activa, ser distinta y manejar la misma moneda.','error');return;}
+    record.destination_account_id=destination.id;
+  }
+  const btn=$('financeSaveBtn');btn.disabled=true;
+  try{
+    const {error}=await supabase.from('finance_transactions').insert(record);
+    if(error)throw error;
+    e.target.reset();$('financeDate').value=todayISO();
+    await loadFinance();
+    show($('financeMessage'),'Movimiento registrado correctamente.','ok');
+  }catch(err){show($('financeMessage'),'No se pudo guardar el movimiento: '+err.message,'error');}
+  finally{btn.disabled=false;}
+});
+$('activateBcpBtn').onclick=async()=>{
+  const bcp=financeAccounts.find(a=>a.account_code==='BCP_PEN');if(!bcp)return;
+  if(bcp.availability_status==='active'){alert('BCP ya figura como activo.');return;}
+  if(!confirm('¿Ya recogiste tu tarjeta y activaste la cuenta BCP? Solo confirma si ya puedes operar con ella.'))return;
+  const {error}=await supabase.from('finance_accounts').update({availability_status:'active',notes:'Cuenta empresarial activada por el administrador.'}).eq('id',bcp.id);
+  if(error){show($('financeMessage'),'No se pudo actualizar BCP: '+error.message,'error');return;}
+  await loadFinance();show($('financeMessage'),'BCP quedó marcado como activo.','ok');
+};
+$('financeRefresh').onclick=loadFinance;
+['financeMonth','financeCurrencyFilter','financeTypeFilter','financeSearch'].forEach(id=>{$(id).addEventListener('input',renderFinance);$(id).addEventListener('change',renderFinance);});
+$('financeExport').onclick=()=>{
+  const month=$('financeMonth').value,cur=$('financeCurrencyFilter').value,type=$('financeTypeFilter').value,search=$('financeSearch').value.trim().toLowerCase();
+  const rows=financeTransactions.filter(t=>(!month||String(t.transaction_date).startsWith(month))&&(!cur||t.currency===cur)&&(!type||t.transaction_type===type)&&(!search||[t.description,t.category,t.payment_channel].join(' ').toLowerCase().includes(search)));
+  const cols=['transaction_date','transaction_type','currency','amount','category','description','payment_channel','third_party'];
+  const csv=[cols.join(';'),...rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='control-financiero-'+(month||'historico')+'.csv';a.click();URL.revokeObjectURL(a.href);
+};
+$('financeDate').value=FINANCE_START_DATE;
+$('financeMonth').value=FINANCE_START_DATE.slice(0,7);
 
 async function initialize(){
   try{
