@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -1166,7 +1167,8 @@ const FINANCE_START_DATE='2026-12-18';
 const FINANCE_ACCOUNT_SEEDS=[
   {account_code:'INTERBANK_PEN',account_name:'Interbank empresarial - Soles',bank_name:'Interbank',currency:'PEN',opening_balance:281.10,opening_date:FINANCE_START_DATE,availability_status:'active',notes:'Cuenta empresarial principal. Plin está vinculado a esta cuenta.'},
   {account_code:'INTERBANK_USD',account_name:'Interbank empresarial - Dólares',bank_name:'Interbank',currency:'USD',opening_balance:0,opening_date:FINANCE_START_DATE,availability_status:'active',notes:'Cuenta empresarial en dólares.'},
-  {account_code:'BCP_PEN',account_name:'BCP empresarial - Soles',bank_name:'BCP',currency:'PEN',opening_balance:460,opening_date:FINANCE_START_DATE,availability_status:'restricted',notes:'Saldo empresarial pendiente de activación y retiro de tarjeta.'}
+  {account_code:'BCP_PEN',account_name:'BCP empresarial - Soles',bank_name:'BCP',currency:'PEN',opening_balance:460,opening_date:FINANCE_START_DATE,availability_status:'restricted',notes:'Saldo empresarial pendiente de activación y retiro de tarjeta.'},
+  {account_code:'BCP_USD',account_name:'BCP empresarial - Dólares',bank_name:'BCP',currency:'USD',opening_balance:0,opening_date:FINANCE_START_DATE,availability_status:'active',notes:'Cuenta corriente empresarial en dólares.'}
 ];
 const financeFmt=(n,c)=>new Intl.NumberFormat('es-PE',{style:'currency',currency:c,minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0));
 function financeBalance(account){
