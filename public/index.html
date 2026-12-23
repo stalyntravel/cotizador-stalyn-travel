@@ -336,11 +336,13 @@ Vuelo LA2319 · Lima (LIM) – Arequipa (AQP) · 19:50 – 21:20"></textarea></d
         <h3>Registrar movimiento</h3>
         <form id="financeForm">
           <div class="grid">
-            <div class="field"><label>Tipo de movimiento</label><select name="transaction_type" id="financeType"><option value="income">Ingreso</option><option value="expense">Gasto</option><option value="transfer">Transferencia entre cuentas propias</option></select></div>
+            <div class="field"><label>Tipo de movimiento</label><select name="transaction_type" id="financeType"><option value="income">Ingreso</option><option value="expense">Gasto</option><option value="transfer">Transferencia entre cuentas propias (misma moneda)</option><option value="exchange">Cambio de moneda (PEN ↔ USD)</option></select></div>
             <div class="field"><label>Fecha</label><input name="transaction_date" id="financeDate" type="date" required></div>
             <div class="field"><label>Cuenta de origen / destino del ingreso</label><select name="account_id" id="financeAccount" required></select></div>
             <div class="field hidden" id="financeDestinationWrap"><label>Cuenta de destino</label><select name="destination_account_id" id="financeDestination"></select></div>
-            <div class="field"><label>Importe</label><input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+            <div class="field"><label id="financeAmountLabel">Importe</label><input name="amount" id="financeAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+            <div class="field hidden" id="financeExchangeReceivedWrap"><label>Importe que recibirás en la cuenta destino</label><input name="exchange_received" id="financeExchangeReceived" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+            <div class="field hidden" id="financeExchangeRateWrap"><label>Tipo de cambio aplicado (referencial)</label><input id="financeExchangeRate" type="text" readonly placeholder="Se calcula automáticamente"><span class="help" id="financeExchangeHint">Se calculará con los importes de origen y destino.</span></div>
             <div class="field" id="financeChannelWrap"><label>Medio de recepción / pago</label><select name="payment_channel" id="financeChannel"><option value="Interbank - transferencia">Interbank - transferencia</option><option value="Plin">Plin</option><option value="BCP - transferencia">BCP - transferencia</option><option value="Tarjeta">Tarjeta</option><option value="Efectivo">Efectivo</option><option value="Otro">Otro</option></select></div>
             <div class="field" id="financeCategoryWrap"><label>Categoría</label><select name="category" id="financeCategory"><option>Venta / servicio de agencia</option><option>Comisión de agencia</option><option>Gasto operativo</option><option>Publicidad</option><option>Movilidad</option><option>Comisión bancaria</option><option>Impuestos</option><option>Otro</option></select></div>
             <div class="field"><label>¿Corresponde a fondos de terceros?</label><select name="third_party" id="financeThirdParty"><option value="false">No, dinero propio de la agencia</option><option value="true">Sí, dinero de terceros / proveedor</option></select></div>
@@ -1225,24 +1227,46 @@ function renderFinance(){
   const rows=financeTransactions.filter(t=>(!month||String(t.transaction_date).startsWith(month))&&(!cur||t.currency===cur)&&(!type||t.transaction_type===type)&&(!search||[t.description,t.category,t.payment_channel].join(' ').toLowerCase().includes(search)));
   if(!rows.length){$('financeHistory').innerHTML='<p class="muted">No hay movimientos para los filtros seleccionados.</p>';return;}
   const accountName=id=>financeAccounts.find(a=>a.id===id)?.account_name||'Cuenta';
-  $('financeHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Cuenta</th><th>Detalle</th><th>Canal</th><th>Importe</th><th>Fondos</th></tr></thead><tbody>'+rows.map(t=>{const label=t.transaction_type==='income'?'Ingreso':t.transaction_type==='expense'?'Gasto':'Transferencia';const detail=t.transaction_type==='transfer'?accountName(t.account_id)+' → '+accountName(t.destination_account_id):t.description;return `<tr><td>${escapeHtml(t.transaction_date)}</td><td>${label}</td><td>${escapeHtml(accountName(t.account_id))}</td><td>${escapeHtml(detail)}${t.category?'<br><span class="muted">'+escapeHtml(t.category)+'</span>':''}</td><td>${escapeHtml(t.payment_channel||'—')}</td><td>${financeFmt(t.amount,t.currency)}</td><td>${t.third_party?'Terceros':'Agencia'}</td></tr>`;}).join('')+'</tbody></table></div>';
+  $('financeHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Cuenta</th><th>Detalle</th><th>Canal</th><th>Importe</th><th>Fondos</th></tr></thead><tbody>'+rows.map(t=>{const label=t.transaction_type==='income'?(t.category==='Cambio de moneda'?'Cambio de moneda · entrada':'Ingreso'):t.transaction_type==='expense'?(t.category==='Cambio de moneda'?'Cambio de moneda · salida':'Gasto'):'Transferencia';const detail=t.transaction_type==='transfer'?accountName(t.account_id)+' → '+accountName(t.destination_account_id):t.description;return `<tr><td>${escapeHtml(t.transaction_date)}</td><td>${label}</td><td>${escapeHtml(accountName(t.account_id))}</td><td>${escapeHtml(detail)}${t.category?'<br><span class="muted">'+escapeHtml(t.category)+'</span>':''}</td><td>${escapeHtml(t.payment_channel||'—')}</td><td>${financeFmt(t.amount,t.currency)}</td><td>${t.third_party?'Terceros':'Agencia'}</td></tr>`;}).join('')+'</tbody></table></div>';
 }
 function updateFinanceForm(){
-  const transfer=$('financeType').value==='transfer';
-  $('financeDestinationWrap').classList.toggle('hidden',!transfer);
-  $('financeChannelWrap').classList.toggle('hidden',transfer);
-  $('financeCategoryWrap').classList.toggle('hidden',transfer);
-  $('financeThirdParty').disabled=transfer;
-  if(transfer)$('financeThirdParty').value='false';
-  const account=financeAccounts.find(a=>a.id===$('financeAccount').value);
-  if(account&&$('financeType').value!=='transfer'){
+  const type=$('financeType').value;
+  const transfer=type==='transfer';
+  const exchange=type==='exchange';
+  const needsDestination=transfer||exchange;
+  $('financeDestinationWrap').classList.toggle('hidden',!needsDestination);
+  $('financeExchangeReceivedWrap').classList.toggle('hidden',!exchange);
+  $('financeExchangeRateWrap').classList.toggle('hidden',!exchange);
+  $('financeChannelWrap').classList.toggle('hidden',needsDestination);
+  $('financeCategoryWrap').classList.toggle('hidden',needsDestination);
+  $('financeThirdParty').disabled=needsDestination;
+  if(needsDestination)$('financeThirdParty').value='false';
+  $('financeAmountLabel').textContent=exchange?'Importe que saldrá de la cuenta de origen':'Importe';
+  const source=financeAccounts.find(a=>a.id===$('financeAccount').value);
+  const previous=$('financeDestination').value;
+  const destinations=financeAccounts.filter(a=>a.availability_status==='active'&&a.id!==source?.id&&(!source||(exchange?a.currency!==source.currency:a.currency===source.currency)));
+  $('financeDestination').innerHTML=destinations.map(a=>`<option value="${a.id}">${escapeHtml(a.account_name)} (${a.currency})</option>`).join('');
+  if(destinations.some(a=>a.id===previous))$('financeDestination').value=previous;
+  updateFinanceExchangePreview();
+  if(source&&!needsDestination){
     const channel=$('financeChannel');
-    if(account.account_code==='INTERBANK_PEN'&&channel.value==='BCP - transferencia')channel.value='Interbank - transferencia';
-    if(account.account_code==='BCP_PEN'&&channel.value==='Interbank - transferencia')channel.value='BCP - transferencia';
+    if(source.account_code==='INTERBANK_PEN'&&channel.value==='BCP - transferencia')channel.value='Interbank - transferencia';
+    if(source.account_code==='BCP_PEN'&&channel.value==='Interbank - transferencia')channel.value='BCP - transferencia';
   }
+}
+function updateFinanceExchangePreview(){
+  const source=Number($('financeAmount').value),received=Number($('financeExchangeReceived').value);
+  const rate=source>0&&received>0?received/source:0;
+  $('financeExchangeRate').value=rate?rate.toFixed(6):'';
+  const account=financeAccounts.find(a=>a.id===$('financeAccount').value);
+  const destination=financeAccounts.find(a=>a.id===$('financeDestination').value);
+  $('financeExchangeHint').textContent=rate&&account&&destination?`Equivale a ${financeFmt(source,account.currency)} → ${financeFmt(received,destination.currency)}. Tipo calculado: ${rate.toFixed(6)} ${destination.currency} por 1 ${account.currency}.`:'Introduce el importe que sale y el importe que recibirás para calcular el tipo de cambio.';
 }
 $('financeType').addEventListener('change',updateFinanceForm);
 $('financeAccount').addEventListener('change',updateFinanceForm);
+$('financeDestination').addEventListener('change',updateFinanceExchangePreview);
+$('financeAmount').addEventListener('input',updateFinanceExchangePreview);
+$('financeExchangeReceived').addEventListener('input',updateFinanceExchangePreview);
 $('financeForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!currentUser||currentProfile?.role!=='admin')return;
@@ -1251,20 +1275,39 @@ $('financeForm').addEventListener('submit',async e=>{
   const amount=Number(v.amount);
   if(!account||account.availability_status!=='active'){show($('financeMessage'),'Selecciona una cuenta activa.','error');return;}
   if(!Number.isFinite(amount)||amount<=0){show($('financeMessage'),'Introduce un importe mayor que cero.','error');return;}
-  if((v.transaction_type==='expense'||v.transaction_type==='transfer')&&financeBalance(account)+0.001<amount){show($('financeMessage'),'El importe supera el saldo disponible de esa cuenta.','error');return;}
-  const record={transaction_date:v.transaction_date,transaction_type:v.transaction_type,account_id:v.account_id,destination_account_id:null,amount,currency:account.currency,category:v.transaction_type==='transfer'?null:(v.category||null),description:v.description.trim(),payment_channel:v.transaction_type==='transfer'?'Transferencia interna':(v.payment_channel||null),third_party:v.transaction_type==='transfer'?false:v.third_party==='true',created_by:currentUser.id};
+  const destination=financeAccounts.find(a=>a.id===v.destination_account_id);
+  if(v.transaction_type==='expense'&&financeBalance(account)+0.001<amount){show($('financeMessage'),'El importe supera el saldo disponible de esa cuenta.','error');return;}
   if(v.transaction_type==='transfer'){
-    const destination=financeAccounts.find(a=>a.id===v.destination_account_id);
-    if(!destination||destination.availability_status!=='active'||destination.id===account.id||destination.currency!==account.currency){show($('financeMessage'),'La cuenta de destino debe estar activa, ser distinta y manejar la misma moneda.','error');return;}
-    record.destination_account_id=destination.id;
+    if(!destination||destination.availability_status!=='active'||destination.id===account.id||destination.currency!==account.currency){show($('financeMessage'),'Para una transferencia normal, la cuenta destino debe estar activa y manejar la misma moneda.','error');return;}
+    if(financeBalance(account)+0.001<amount){show($('financeMessage'),'El importe supera el saldo disponible de esa cuenta.','error');return;}
+  }
+  if(v.transaction_type==='exchange'){
+    const received=Number(v.exchange_received);
+    if(!destination||destination.availability_status!=='active'||destination.id===account.id||destination.currency===account.currency){show($('financeMessage'),'Selecciona una cuenta destino activa en la moneda contraria (PEN ↔ USD).','error');return;}
+    if(!Number.isFinite(received)||received<=0){show($('financeMessage'),'Introduce el importe exacto que recibiste en la cuenta destino.','error');return;}
+    if(financeBalance(account)+0.001<amount){show($('financeMessage'),'El importe en la cuenta de origen supera el saldo disponible.','error');return;}
   }
   const btn=$('financeSaveBtn');btn.disabled=true;
   try{
-    const {error}=await supabase.from('finance_transactions').insert(record);
-    if(error)throw error;
+    if(v.transaction_type==='exchange'){
+      const received=Number(v.exchange_received);
+      const rate=received/amount;
+      const reference=(v.description.trim()||'Cambio de moneda')+` | Tipo aplicado: ${rate.toFixed(6)} ${destination.currency}/${account.currency}`;
+      const records=[
+        {transaction_date:v.transaction_date,transaction_type:'expense',account_id:account.id,destination_account_id:null,amount,currency:account.currency,category:'Cambio de moneda',description:`Cambio de moneda - salida hacia ${destination.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,created_by:currentUser.id},
+        {transaction_date:v.transaction_date,transaction_type:'income',account_id:destination.id,destination_account_id:null,amount:received,currency:destination.currency,category:'Cambio de moneda',description:`Cambio de moneda - ingreso desde ${account.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,created_by:currentUser.id}
+      ];
+      const {error}=await supabase.from('finance_transactions').insert(records);
+      if(error)throw error;
+    }else{
+      const record={transaction_date:v.transaction_date,transaction_type:v.transaction_type,account_id:v.account_id,destination_account_id:null,amount,currency:account.currency,category:v.transaction_type==='transfer'?null:(v.category||null),description:v.description.trim(),payment_channel:v.transaction_type==='transfer'?'Transferencia interna':(v.payment_channel||null),third_party:v.transaction_type==='transfer'?false:v.third_party==='true',created_by:currentUser.id};
+      if(v.transaction_type==='transfer')record.destination_account_id=destination.id;
+      const {error}=await supabase.from('finance_transactions').insert(record);
+      if(error)throw error;
+    }
     e.target.reset();$('financeDate').value=todayISO();
     await loadFinance();
-    show($('financeMessage'),'Movimiento registrado correctamente.','ok');
+    show($('financeMessage'),v.transaction_type==='exchange'?'Cambio de moneda registrado: se descontó el importe de origen y se añadió el importe recibido a la cuenta destino.':'Movimiento registrado correctamente.','ok');
   }catch(err){show($('financeMessage'),'No se pudo guardar el movimiento: '+err.message,'error');}
   finally{btn.disabled=false;}
 });
