@@ -1215,8 +1215,10 @@ function renderFinance(){
   const restrictedPen=financeAccounts.filter(a=>a.currency==='PEN'&&a.availability_status!=='active').reduce((n,a)=>n+financeBalance(a),0);
   const monthForTotals=$('financeMonth').value;
   const monthRows=financeTransactions.filter(t=>!monthForTotals||String(t.transaction_date).startsWith(monthForTotals));
-  const incomePen=monthRows.filter(t=>t.transaction_type==='income'&&t.currency==='PEN').reduce((n,t)=>n+Number(t.amount),0);
-  const expensePen=monthRows.filter(t=>t.transaction_type==='expense'&&t.currency==='PEN').reduce((n,t)=>n+Number(t.amount),0);
+  // Los cambios de moneda son movimientos internos: afectan los saldos de cada cuenta,
+  // pero no deben contabilizarse como ingresos ni como gastos operativos.
+  const incomePen=monthRows.filter(t=>t.transaction_type==='income'&&t.currency==='PEN'&&t.category!=='Cambio de moneda').reduce((n,t)=>n+Number(t.amount),0);
+  const expensePen=monthRows.filter(t=>t.transaction_type==='expense'&&t.currency==='PEN'&&t.category!=='Cambio de moneda').reduce((n,t)=>n+Number(t.amount),0);
   $('financeTotals').innerHTML=`<div class="statbox"><span class="muted">Disponible en PEN</span><b>${financeFmt(activePen,'PEN')}</b></div><div class="statbox"><span class="muted">Disponible en USD</span><b>${financeFmt(activeUsd,'USD')}</b></div><div class="statbox"><span class="muted">Saldo restringido</span><b>${financeFmt(restrictedPen,'PEN')}</b></div><div class="statbox"><span class="muted">Ingresos PEN del mes</span><b>${financeFmt(incomePen,'PEN')}</b></div><div class="statbox"><span class="muted">Gastos PEN del mes</span><b>${financeFmt(expensePen,'PEN')}</b></div>`;
   $('financeAccounts').innerHTML=financeAccounts.map(a=>`<div class="statbox"><span class="muted">${escapeHtml(a.account_name)}</span><b>${financeFmt(financeBalance(a),a.currency)}</b><span class="status ${a.availability_status==='active'?'status-confirmada':'status-pendiente'}">${a.availability_status==='active'?'Activa':'Pendiente de activación'}</span>${a.account_code==='INTERBANK_PEN'?'<div class="muted">Plin se registra dentro de esta cuenta.</div>':''}</div>`).join('');
   const usable=financeAccounts.filter(a=>a.availability_status==='active');
