@@ -1215,8 +1215,7 @@ function renderFinance(){
   const restrictedPen=financeAccounts.filter(a=>a.currency==='PEN'&&a.availability_status!=='active').reduce((n,a)=>n+financeBalance(a),0);
   const monthForTotals=$('financeMonth').value;
   const monthRows=financeTransactions.filter(t=>!monthForTotals||String(t.transaction_date).startsWith(monthForTotals));
-  // Los cambios de moneda son movimientos internos: afectan los saldos de cada cuenta,
-  // pero no deben contabilizarse como ingresos ni como gastos operativos.
+  // Los cambios de moneda son movimientos internos y no se contabilizan como ingresos/gastos operativos.
   const incomePen=monthRows.filter(t=>t.transaction_type==='income'&&t.currency==='PEN'&&t.category!=='Cambio de moneda').reduce((n,t)=>n+Number(t.amount),0);
   const expensePen=monthRows.filter(t=>t.transaction_type==='expense'&&t.currency==='PEN'&&t.category!=='Cambio de moneda').reduce((n,t)=>n+Number(t.amount),0);
   $('financeTotals').innerHTML=`<div class="statbox"><span class="muted">Disponible en PEN</span><b>${financeFmt(activePen,'PEN')}</b></div><div class="statbox"><span class="muted">Disponible en USD</span><b>${financeFmt(activeUsd,'USD')}</b></div><div class="statbox"><span class="muted">Saldo restringido</span><b>${financeFmt(restrictedPen,'PEN')}</b></div><div class="statbox"><span class="muted">Ingresos PEN del mes</span><b>${financeFmt(incomePen,'PEN')}</b></div><div class="statbox"><span class="muted">Gastos PEN del mes</span><b>${financeFmt(expensePen,'PEN')}</b></div>`;
@@ -1229,7 +1228,62 @@ function renderFinance(){
   const rows=financeTransactions.filter(t=>(!month||String(t.transaction_date).startsWith(month))&&(!cur||t.currency===cur)&&(!type||t.transaction_type===type)&&(!search||[t.description,t.category,t.payment_channel].join(' ').toLowerCase().includes(search)));
   if(!rows.length){$('financeHistory').innerHTML='<p class="muted">No hay movimientos para los filtros seleccionados.</p>';return;}
   const accountName=id=>financeAccounts.find(a=>a.id===id)?.account_name||'Cuenta';
-  $('financeHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Cuenta</th><th>Detalle</th><th>Canal</th><th>Importe</th><th>Fondos</th></tr></thead><tbody>'+rows.map(t=>{const label=t.transaction_type==='income'?(t.category==='Cambio de moneda'?'Cambio de moneda · entrada':'Ingreso'):t.transaction_type==='expense'?(t.category==='Cambio de moneda'?'Cambio de moneda · salida':'Gasto'):'Transferencia';const detail=t.transaction_type==='transfer'?accountName(t.account_id)+' → '+accountName(t.destination_account_id):t.description;return `<tr><td>${escapeHtml(t.transaction_date)}</td><td>${label}</td><td>${escapeHtml(accountName(t.account_id))}</td><td>${escapeHtml(detail)}${t.category?'<br><span class="muted">'+escapeHtml(t.category)+'</span>':''}</td><td>${escapeHtml(t.payment_channel||'—')}</td><td>${financeFmt(t.amount,t.currency)}</td><td>${t.third_party?'Terceros':'Agencia'}</td></tr>`;}).join('')+'</tbody></table></div>';
+  $('financeHistory').innerHTML='<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Cuenta</th><th>Detalle</th><th>Canal</th><th>Importe</th><th>Fondos</th><th>Acciones</th></tr></thead><tbody>'+rows.map(t=>{
+    const label=t.transaction_type==='income'?(t.category==='Cambio de moneda'?'Cambio de moneda · entrada':'Ingreso'):t.transaction_type==='expense'?(t.category==='Cambio de moneda'?'Cambio de moneda · salida':'Gasto'):'Transferencia';
+    const detail=t.transaction_type==='transfer'?accountName(t.account_id)+' → '+accountName(t.destination_account_id):t.description;
+    const isExchange=t.category==='Cambio de moneda';
+    const pair=isExchange&&String(t.reference||'').startsWith('STFX:')?financeTransactions.filter(x=>x.category==='Cambio de moneda'&&x.reference===t.reference):[];
+    const validPair=pair.length===2&&pair.some(x=>x.transaction_type==='income')&&pair.some(x=>x.transaction_type==='expense');
+    const protectedRow=!!t.liquidation_id||(isExchange&&!validPair);
+    const reason=t.liquidation_id?'Vinculado a una liquidación':(isExchange?'Cambio antiguo o pareja incompleta':'');
+    return `<tr><td>${escapeHtml(t.transaction_date)}</td><td>${label}</td><td>${escapeHtml(accountName(t.account_id))}</td><td>${escapeHtml(detail)}${t.category?'<br><span class="muted">'+escapeHtml(t.category)+'</span>':''}</td><td>${escapeHtml(t.payment_channel||'—')}</td><td>${financeFmt(t.amount,t.currency)}</td><td>${t.third_party?'Terceros':'Agencia'}</td><td><button type="button" class="smallbtn danger" data-finance-delete="${escapeHtml(t.id)}" ${protectedRow?'disabled title="'+escapeHtml(reason)+'"':''}>${protectedRow?'Protegido':'Eliminar'}</button></td></tr>`;
+  }).join('')+'</tbody></table></div>';
+  document.querySelectorAll('[data-finance-delete]').forEach(button=>button.addEventListener('click',()=>{
+    if(!button.disabled)deleteFinanceTransaction(button.dataset.financeDelete);
+  }));
+}
+
+async function deleteFinanceTransaction(id){
+  if(currentProfile?.role!=='admin'){
+    show($('financeMessage'),'Solo el administrador puede eliminar movimientos.','error');
+    return;
+  }
+  const movement=financeTransactions.find(t=>t.id===id);
+  if(!movement){show($('financeMessage'),'No se encontró el movimiento. Actualiza la pantalla.','error');return;}
+  if(movement.liquidation_id){
+    show($('financeMessage'),'Este movimiento está vinculado a una liquidación y está protegido.','error');
+    return;
+  }
+  let records=[movement];
+  if(movement.category==='Cambio de moneda'){
+    if(!String(movement.reference||'').startsWith('STFX:')){
+      show($('financeMessage'),'Este cambio de moneda antiguo no tiene identificador compartido. Está protegido para evitar eliminar solo una parte.','error');
+      return;
+    }
+    records=financeTransactions.filter(t=>t.category==='Cambio de moneda'&&t.reference===movement.reference);
+    if(records.length!==2||!records.some(t=>t.transaction_type==='income')||!records.some(t=>t.transaction_type==='expense')){
+      show($('financeMessage'),'No se encontró la pareja completa del cambio de moneda. No se eliminó nada.','error');
+      return;
+    }
+  }
+  const detail=records.map(t=>`${t.transaction_type==='income'?'Entrada':'Salida'}: ${financeFmt(t.amount,t.currency)} · ${t.description}`).join('\n');
+  const promptText=records.length===2
+    ?`Vas a eliminar juntos los dos movimientos de este cambio de moneda:\n\n${detail}\n\n¿Deseas continuar? Esta acción no se puede deshacer.`
+    :`Vas a eliminar este movimiento:\n\nFecha: ${movement.transaction_date}\nTipo: ${movement.transaction_type}\nDescripción: ${movement.description}\nImporte: ${financeFmt(movement.amount,movement.currency)}\n\n¿Deseas continuar? Esta acción no se puede deshacer.`;
+  if(!confirm(promptText))return;
+  const ids=records.map(t=>t.id);
+  const button=document.querySelector(`[data-finance-delete="${CSS.escape(id)}"]`);
+  if(button)button.disabled=true;
+  try{
+    const {data,error}=await supabase.from('finance_transactions').delete().in('id',ids).select('id');
+    if(error)throw error;
+    if(!data||data.length!==ids.length)throw new Error('Supabase no confirmó la eliminación de todos los registros. Actualiza y verifica los movimientos antes de volver a intentarlo.');
+    await loadFinance();
+    show($('financeMessage'),records.length===2?'Cambio de moneda eliminado correctamente: se borraron la salida y la entrada.':'Movimiento eliminado correctamente. Los saldos se actualizaron.','ok');
+  }catch(err){
+    show($('financeMessage'),'No se pudo eliminar el movimiento: '+err.message,'error');
+    await loadFinance();
+  }
 }
 function updateFinanceForm(){
   const type=$('financeType').value;
@@ -1294,10 +1348,11 @@ $('financeForm').addEventListener('submit',async e=>{
     if(v.transaction_type==='exchange'){
       const received=Number(v.exchange_received);
       const rate=received/amount;
+      const exchangeReference='STFX:'+crypto.randomUUID();
       const reference=(v.description.trim()||'Cambio de moneda')+` | Tipo aplicado: ${rate.toFixed(6)} ${destination.currency}/${account.currency}`;
       const records=[
-        {transaction_date:v.transaction_date,transaction_type:'expense',account_id:account.id,destination_account_id:null,amount,currency:account.currency,category:'Cambio de moneda',description:`Cambio de moneda - salida hacia ${destination.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,created_by:currentUser.id},
-        {transaction_date:v.transaction_date,transaction_type:'income',account_id:destination.id,destination_account_id:null,amount:received,currency:destination.currency,category:'Cambio de moneda',description:`Cambio de moneda - ingreso desde ${account.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,created_by:currentUser.id}
+        {transaction_date:v.transaction_date,transaction_type:'expense',account_id:account.id,destination_account_id:null,amount,currency:account.currency,category:'Cambio de moneda',description:`Cambio de moneda - salida hacia ${destination.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,reference:exchangeReference,created_by:currentUser.id},
+        {transaction_date:v.transaction_date,transaction_type:'income',account_id:destination.id,destination_account_id:null,amount:received,currency:destination.currency,category:'Cambio de moneda',description:`Cambio de moneda - ingreso desde ${account.account_name}. ${reference}`,payment_channel:'Cambio entre cuentas propias',third_party:false,reference:exchangeReference,created_by:currentUser.id}
       ];
       const {error}=await supabase.from('finance_transactions').insert(records);
       if(error)throw error;
