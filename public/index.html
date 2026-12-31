@@ -152,9 +152,16 @@ body{background:#fff}
         <p class="sub">Completa los datos y genera el mensaje para tu pasajero.</p>
 
         <form id="quoteForm">
+          <div class="field" style="margin-bottom:14px">
+            <label>Buscar cliente registrado en el CRM</label>
+            <input id="quoteClientSearch" type="search" autocomplete="off" placeholder="Buscar por nombre, DNI, pasaporte, teléfono o correo">
+            <input type="hidden" id="quoteClientId" name="client_id">
+            <div id="quoteClientResults" class="hidden" style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:6px;background:#fff"></div>
+            <small class="muted">Selecciona un cliente para completar automáticamente sus datos. Si no existe, puedes registrarlo desde aquí.</small>
+          </div>
           <div class="grid">
-            <div class="field"><label>Nombre del pasajero *</label><input name="passenger" required placeholder="Nombre completo"></div>
-            <div class="field"><label>Documento (opcional)</label><input name="document" placeholder="Número de documento"></div>
+            <div class="field"><label>Nombre del pasajero *</label><input id="quotePassenger" name="passenger" required placeholder="Nombre completo"></div>
+            <div class="field"><label>Documento (opcional)</label><input id="quoteDocument" name="document" placeholder="Número de documento"></div>
             <div class="field"><label>Tipo de viaje</label><select name="tripType"><option>Solo ida</option><option>Ida y vuelta</option><option>Multidestino</option></select></div>
             <div class="field"><label>Aerolínea *</label><input name="airline" required placeholder="Ej. JetSMART"></div>
             <div class="field"><label>Origen *</label><input name="origin" required placeholder="Medellín (MDE)"></div>
@@ -748,6 +755,67 @@ document.querySelectorAll('[data-page]').forEach(b=>{
   };
 });
 
+// CRM ↔ COTIZADOR: búsqueda y selección de clientes existentes.
+let quoteLookupTimer=null;
+let quoteLookupSequence=0;
+let quoteSelectedClient=null;
+function clearQuoteClientSelection(){
+  quoteSelectedClient=null;$('quoteClientId').value='';
+}
+function selectQuoteClient(c){
+  quoteSelectedClient=c;$('quoteClientId').value=c.id;
+  $('quotePassenger').value=c.full_name||'';
+  $('quoteDocument').value=c.document_number||'';
+  $('quoteClientSearch').value=c.full_name||'';
+  $('quoteClientResults').classList.add('hidden');
+  show($('quoteMsg'),'Cliente del CRM seleccionado: '+c.full_name,'ok');
+}
+function renderQuoteClientResults(rows,term){
+  const box=$('quoteClientResults');
+  if(!rows.length){
+    box.innerHTML=`<div class="muted" style="padding:8px">No se encontró un cliente con “${escapeHtml(term)}”.</div><button type="button" class="smallbtn" id="quoteCreateClient">＋ Registrar este cliente en el CRM</button>`;
+  }else{
+    box.innerHTML=rows.map(c=>`<button type="button" class="secondary" data-quote-client="${c.id}" style="display:block;width:100%;text-align:left;margin:4px 0"><b>${escapeHtml(c.full_name)}</b><br><small>${escapeHtml([c.document_type,c.document_number,c.whatsapp||c.phone,c.email].filter(Boolean).join(' · '))}</small></button>`).join('')+`<button type="button" class="smallbtn" id="quoteCreateClient">＋ Registrar otro cliente</button>`;
+    box.querySelectorAll('[data-quote-client]').forEach(b=>b.addEventListener('click',()=>{
+      const c=rows.find(x=>x.id===b.dataset.quoteClient);if(c)selectQuoteClient(c);
+    }));
+  }
+  const create=$('quoteCreateClient');
+  if(create)create.onclick=async()=>{
+    const fullName=$('quotePassenger').value.trim()||term.trim();
+    const documentNumber=$('quoteDocument').value.trim();
+    if(!fullName){show($('quoteMsg'),'Escribe el nombre del pasajero antes de registrarlo.','error');return;}
+    create.disabled=true;
+    const payload={full_name:fullName,document_number:documentNumber||null,client_type:'person',country:'Perú',status:'active',loyalty_tier:'Regular',created_by:currentUser.id};
+    const {data,error}=await supabase.from('crm_clients').insert(payload).select().single();
+    if(error){
+      show($('quoteMsg'),'No se pudo registrar el cliente en CRM: '+error.message+'. Si el documento ya existe, búscalo y selecciónalo.','error');
+      create.disabled=false;return;
+    }
+    selectQuoteClient(data);
+    show($('quoteMsg'),'Cliente registrado y vinculado al cotizador.','ok');
+  };
+  box.classList.remove('hidden');
+}
+$('quoteClientSearch').addEventListener('input',()=>{
+  clearTimeout(quoteLookupTimer);clearQuoteClientSelection();
+  const term=$('quoteClientSearch').value.trim();
+  const box=$('quoteClientResults');
+  if(term.length<2){box.classList.add('hidden');return;}
+  const seq=++quoteLookupSequence;
+  quoteLookupTimer=setTimeout(async()=>{
+    const safe=term.replace(/[,%()]/g,' ').trim();
+    if(!safe)return;
+    const {data,error}=await supabase.from('crm_clients').select('id,full_name,document_type,document_number,phone,whatsapp,email,loyalty_tier').or(`full_name.ilike.%${safe}%,document_number.ilike.%${safe}%,phone.ilike.%${safe}%,whatsapp.ilike.%${safe}%,email.ilike.%${safe}%`).eq('status','active').order('full_name').limit(8);
+    if(seq!==quoteLookupSequence)return;
+    if(error){show($('quoteMsg'),'No se pudo buscar en CRM: '+error.message,'error');return;}
+    renderQuoteClientResults(data||[],term);
+  },250);
+});
+$('quotePassenger').addEventListener('input',()=>{if(quoteSelectedClient&&$('quotePassenger').value!==quoteSelectedClient.full_name)clearQuoteClientSelection();});
+$('quoteDocument').addEventListener('input',()=>{if(quoteSelectedClient&&$('quoteDocument').value!==String(quoteSelectedClient.document_number||''))clearQuoteClientSelection();});
+$('quoteForm').addEventListener('reset',()=>{clearQuoteClientSelection();$('quoteClientSearch').value='';$('quoteClientResults').classList.add('hidden');});
+
 $('quoteForm').addEventListener('submit',async e=>{
   e.preventDefault();
 
@@ -777,7 +845,8 @@ $('quoteForm').addEventListener('submit',async e=>{
     stops:v.stops||null,
     conditions:v.conditions||null,
     created_by:currentUser.id,
-    status:'pendiente'
+    status:'pendiente',
+    client_id:quoteSelectedClient?.id||null
   };
 
   const {data,error}=await supabase.from('quotes').insert(q).select().single();
@@ -787,6 +856,10 @@ $('quoteForm').addEventListener('submit',async e=>{
     return;
   }
 
+  if(quoteSelectedClient){
+    const {error:logError}=await supabase.from('crm_interactions').insert({client_id:quoteSelectedClient.id,interaction_type:'Cotización',subject:`Cotización ${data.origin} → ${data.destination}`,detail:`Cotización registrada por ${data.currency} ${Number(data.price).toFixed(2)}. Código: ${String(data.id).slice(0,8).toUpperCase()}.`,created_by:currentUser.id});
+    if(logError)console.warn('No se pudo registrar la interacción CRM:',logError.message);
+  }
   latestText=quoteText(data);
   $('quotePreview').textContent=latestText;
   $('generated').classList.remove('hidden');
