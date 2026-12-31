@@ -97,6 +97,13 @@ body{background:#fff}
 .crm-pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf1f6;color:var(--navy);font-size:11px;font-weight:700}
 @media(max-width:700px){.crm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Dashboard gerencial */
+.dash-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px}.dash-toolbar select{padding:9px 11px;border:1px solid #d8dee7;border-radius:9px;background:#fff;color:var(--ink)}
+.dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.dash-kpi{border:1px solid var(--line);border-radius:13px;padding:15px;background:linear-gradient(145deg,#fff,#f8f9fb);min-width:0}.dash-kpi .k-label{font-size:12px;color:var(--muted);font-weight:650}.dash-kpi strong{display:block;color:var(--navy);font-size:24px;margin:5px 0 2px;overflow-wrap:anywhere}.dash-kpi small{font-size:11px;color:var(--muted)}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.dash-card{border:1px solid var(--line);border-radius:13px;padding:16px;background:#fff;min-width:0}.dash-card h3{margin:0 0 5px;color:var(--navy);font-size:16px}.dash-card .muted{margin-bottom:12px}.dash-bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:9px;align-items:center;margin:12px 0;font-size:12px}.dash-bar-track{height:9px;background:#edf1f6;border-radius:20px;overflow:hidden}.dash-bar{height:100%;background:var(--gold);border-radius:20px;min-width:2px}.dash-bar-row b{font-size:12px;color:var(--navy);white-space:nowrap}.dash-currency{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.dash-currency:last-child{border:0}.dash-note{font-size:12px;color:var(--muted);margin-top:14px}.dash-empty{padding:18px;text-align:center;color:var(--muted);background:#f8f9fb;border-radius:9px;font-size:13px}
+@media(max-width:900px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-kpi strong{font-size:20px}.dash-bar-row{grid-template-columns:90px 1fr auto}}
+
 </style>
 </head>
 <body>
@@ -137,7 +144,8 @@ body{background:#fff}
 
   <div class="layout">
     <nav class="nav no-print">
-      <button class="active" data-page="new">＋ Nueva cotización</button>
+      <button class="active" data-page="dashboard">▦ Dashboard gerencial</button>
+      <button data-page="new">＋ Nueva cotización</button>
       <button data-page="history">▤ Historial</button>
       <button data-page="crm">♙ CRM clientes</button>
       <button data-page="reservations">✈ Confirmaciones</button>
@@ -147,6 +155,25 @@ body{background:#fff}
     </nav>
 
     <main class="panel">
+      <section id="page-dashboard">
+        <h2>Dashboard gerencial</h2>
+        <p class="sub">Resumen ejecutivo de ventas, comisiones, clientes y actividad comercial de STALYN TRAVEL.</p>
+        <div class="dash-toolbar no-print"><span class="muted" id="dashboardUpdated">Datos del sistema</span><div class="row"><select id="dashboardPeriod" aria-label="Periodo del dashboard"><option value="month">Este mes</option><option value="30">Últimos 30 días</option><option value="year">Este año</option><option value="all">Todo el historial</option></select><button type="button" id="dashboardRefresh" class="secondary">↻ Actualizar datos</button></div></div>
+        <div id="dashboardMessage" class="notice hidden"></div>
+        <div class="dash-kpis" id="dashboardKpis"><div class="dash-empty">Cargando indicadores…</div></div>
+        <div class="dash-grid">
+          <div class="dash-card"><h3>Ingresos por servicio de agencia</h3><p class="muted">Comisiones registradas en liquidaciones, separadas por moneda.</p><div id="dashboardFees"></div></div>
+          <div class="dash-card"><h3>Cobros registrados</h3><p class="muted">Importes cobrados a clientes, sin mezclar monedas.</p><div id="dashboardCollections"></div></div>
+          <div class="dash-card"><h3>Destinos más cotizados</h3><p class="muted">Según las cotizaciones creadas en el periodo.</p><div id="dashboardDestinations"></div></div>
+          <div class="dash-card"><h3>Actividad por vendedor</h3><p class="muted">Cotizaciones y comisiones asociadas a cada usuario.</p><div id="dashboardSellers"></div></div>
+        </div>
+        <div class="dash-grid">
+          <div class="dash-card"><h3>Embudo comercial</h3><p class="muted">Estado de las cotizaciones del periodo.</p><div id="dashboardFunnel"></div></div>
+          <div class="dash-card"><h3>Resumen de clientes y reservas</h3><p class="muted">Actividad registrada en el CRM y confirmaciones.</p><div id="dashboardCustomers"></div></div>
+        </div>
+        <p class="dash-note">Criterio de lectura: las cotizaciones no equivalen a ventas cobradas. Los ingresos de agencia se calculan con el campo “Servicio / comisión de agencia” de las liquidaciones. Los importes se muestran por moneda y no se convierten entre PEN, USD y COP. Los indicadores respetan los permisos de acceso de cada usuario.</p>
+      </section>
+
       <section id="page-new">
         <h2>Nueva cotización aérea</h2>
         <p class="sub">Completa los datos y genera el mensaje para tu pasajero.</p>
@@ -541,7 +568,8 @@ async function enterApp(){
   $('historySubtitle').textContent=profile.role==='admin'
     ?'Consulta las cotizaciones de todo el equipo.'
     :'Consulta tus cotizaciones guardadas.';
-  await loadHistory();
+  if(!profileNames[user.id])profileNames[user.id]=profile.full_name||user.email||'Mi usuario';
+  await loadDashboard();
 }
 
 async function loadHistory(){
@@ -747,7 +775,8 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['dashboard','new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    if(b.dataset.page==='dashboard')loadDashboard();
     if(b.dataset.page==='history')loadHistory();
     if(b.dataset.page==='crm')loadCRM();
     if(b.dataset.page==='reservations'){loadReservations();loadCRM();}
@@ -1614,6 +1643,77 @@ $('crmExport').onclick=()=>{
   const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='stalyn-travel-clientes.csv';a.click();URL.revokeObjectURL(a.href);
 };
 
+
+// --- Dashboard gerencial: usa los registros existentes; no requiere tablas nuevas. ---
+let dashboardCache={quotes:[],liquidations:[],reservations:[],clients:[],payments:[],profiles:[]};
+const dashDate=value=>value?new Date(value+'T00:00:00'):null;
+function dashPeriodStart(period){
+  const now=new Date();
+  if(period==='all')return null;
+  if(period==='year')return new Date(now.getFullYear(),0,1);
+  if(period==='30'){const d=new Date(now);d.setDate(d.getDate()-29);d.setHours(0,0,0,0);return d;}
+  return new Date(now.getFullYear(),now.getMonth(),1);
+}
+function dashInPeriod(value,start){if(!start)return true;if(!value)return false;const d=new Date(value);return !Number.isNaN(d.getTime())&&d>=start;}
+function dashSum(rows,key){return rows.reduce((n,r)=>n+(Number(r[key])||0),0);}
+function dashMoneyByCurrency(rows,key){const out={};rows.forEach(r=>{const c=r.currency||'PEN';out[c]=(out[c]||0)+(Number(r[key])||0);});return out;}
+function dashMoneyList(values){const keys=Object.keys(values).sort();if(!keys.length)return '<div class="dash-empty">Sin movimientos registrados en este periodo.</div>';return keys.map(c=>`<div class="dash-currency"><span>${escapeHtml(c)}</span><strong>${financeFmt(values[c],c)}</strong></div>`).join('');}
+function dashBars(items,labelKey,valueKey,formatter){
+  if(!items.length)return '<div class="dash-empty">Aún no hay datos suficientes.</div>';
+  const max=Math.max(1,...items.map(x=>Number(x[valueKey])||0));
+  return items.map(x=>`<div class="dash-bar-row"><span title="${escapeHtml(x[labelKey])}">${escapeHtml(x[labelKey])}</span><div class="dash-bar-track"><div class="dash-bar" style="width:${Math.max(1,(Number(x[valueKey])||0)/max*100)}%"></div></div><b>${formatter?formatter(x[valueKey]):x[valueKey]}</b></div>`).join('');
+}
+async function loadDashboard(){
+  if(!currentUser||!supabase)return;
+  $('dashboardMessage').classList.add('hidden');
+  $('dashboardKpis').innerHTML='<div class="dash-empty">Actualizando indicadores…</div>';
+  const jobs=await Promise.all([
+    supabase.from('quotes').select('id,passenger,origin,destination,price,currency,status,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
+    supabase.from('collection_liquidations').select('*').order('issue_date',{ascending:false}).limit(2000),
+    supabase.from('reservations').select('id,passenger,airline,created_at,created_by,client_id').order('created_at',{ascending:false}).limit(2000),
+    supabase.from('crm_clients').select('id,full_name,status,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
+    supabase.from('provider_payments').select('*').order('payment_date',{ascending:false}).limit(3000),
+    supabase.from('profiles').select('id,full_name').limit(500)
+  ]);
+  const labels=['cotizaciones','liquidaciones','reservas','clientes','pagos a proveedores','perfiles'];
+  const errors=[];jobs.forEach((r,i)=>{if(r.error)errors.push(labels[i]+': '+r.error.message);});
+  dashboardCache={quotes:jobs[0].data||[],liquidations:jobs[1].data||[],reservations:jobs[2].data||[],clients:jobs[3].data||[],payments:jobs[4].data||[],profiles:jobs[5].data||[]};
+  dashboardCache.profiles.forEach(p=>{profileNames[p.id]=p.full_name||'Vendedor';});
+  if(errors.length)show($('dashboardMessage'),'Algunos indicadores no pudieron cargarse: '+errors.join(' · ')+'. Revisa los permisos RLS y que las tablas estén instaladas.','error');
+  renderDashboard();
+}
+function renderDashboard(){
+  const period=$('dashboardPeriod').value,start=dashPeriodStart(period);
+  const q=dashboardCache.quotes.filter(x=>dashInPeriod(x.created_at,start));
+  const l=dashboardCache.liquidations.filter(x=>dashInPeriod(x.issue_date||x.created_at,start));
+  const r=dashboardCache.reservations.filter(x=>dashInPeriod(x.created_at,start));
+  const c=dashboardCache.clients.filter(x=>dashInPeriod(x.created_at,start));
+  const p=dashboardCache.payments.filter(x=>dashInPeriod(x.payment_date||x.created_at,start));
+  const confirmed=q.filter(x=>String(x.status||'').toLowerCase().includes('confirm'));
+  const cancelled=q.filter(x=>String(x.status||'').toLowerCase().includes('cancel'));
+  const pending=q.length-confirmed.length-cancelled.length;
+  const collected=dashMoneyByCurrency(l,'total_collected');
+  const fees=dashMoneyByCurrency(l,'agency_fee');
+  const third=dashMoneyByCurrency(l,'third_party_amount');
+  const paidBy={};p.forEach(x=>{const liq=dashboardCache.liquidations.find(z=>z.id===x.liquidation_id);const cur=x.currency||liq?.currency||'PEN';paidBy[cur]=(paidBy[cur]||0)+(Number(x.amount)||0);});
+  const pendingBy={};Object.keys(third).forEach(cur=>pendingBy[cur]=Math.max(0,third[cur]-(paidBy[cur]||0)));
+  const fmtCount=n=>new Intl.NumberFormat('es-PE').format(n);
+  const currencyCompact=values=>Object.keys(values).length?Object.entries(values).sort((a,b)=>a[0].localeCompare(b[0])).map(([cur,val])=>financeFmt(val,cur)).join(' · '):'—';
+  $('dashboardKpis').innerHTML=`<div class="dash-kpi"><span class="k-label">Cotizaciones creadas</span><strong>${fmtCount(q.length)}</strong><small>${fmtCount(confirmed.length)} confirmadas</small></div><div class="dash-kpi"><span class="k-label">Cobros registrados</span><strong>${currencyCompact(collected)}</strong><small>${fmtCount(l.length)} liquidaciones</small></div><div class="dash-kpi"><span class="k-label">Comisión de agencia</span><strong>${currencyCompact(fees)}</strong><small>Servicio de agencia liquidado</small></div><div class="dash-kpi"><span class="k-label">Clientes nuevos</span><strong>${fmtCount(c.length)}</strong><small>${fmtCount(dashboardCache.clients.filter(x=>x.status==='active').length)} activos en CRM</small></div>`;
+  $('dashboardFees').innerHTML=dashMoneyList(fees);
+  $('dashboardCollections').innerHTML=dashMoneyList(collected);
+  const dest={};q.forEach(x=>{const d=String(x.destination||'').trim();if(d)dest[d]=(dest[d]||0)+1;});
+  $('dashboardDestinations').innerHTML=dashBars(Object.entries(dest).map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count).slice(0,6),'name','count',fmtCount);
+  const sellers={};q.forEach(x=>{const id=x.created_by||'sin-asignar';if(!sellers[id])sellers[id]={name:profileNames[id]||(id==='sin-asignar'?'Sin asignar':'Vendedor '+String(id).slice(0,6)),quotes:0,fees:{}};sellers[id].quotes++;});
+  l.forEach(x=>{const id=x.created_by||'sin-asignar';if(!sellers[id])sellers[id]={name:profileNames[id]||(id==='sin-asignar'?'Sin asignar':'Vendedor '+String(id).slice(0,6)),quotes:0,fees:{}};const cur=x.currency||'PEN';sellers[id].fees[cur]=(sellers[id].fees[cur]||0)+(Number(x.agency_fee)||0);});
+  const sellerRows=Object.values(sellers).sort((a,b)=>b.quotes-a.quotes).slice(0,8);
+  $('dashboardSellers').innerHTML=sellerRows.length?sellerRows.map(x=>`<div class="dash-currency"><span>${escapeHtml(x.name)}<br><small class="muted">${x.quotes} cotizaciones</small></span><strong>${escapeHtml(currencyCompact(x.fees))}</strong></div>`).join(''):'<div class="dash-empty">Sin actividad comercial en el periodo.</div>';
+  $('dashboardFunnel').innerHTML=`<div class="dash-currency"><span>Cotizaciones totales</span><strong>${fmtCount(q.length)}</strong></div><div class="dash-currency"><span>Confirmadas</span><strong>${fmtCount(confirmed.length)}</strong></div><div class="dash-currency"><span>Pendientes / otras</span><strong>${fmtCount(Math.max(0,pending))}</strong></div><div class="dash-currency"><span>Canceladas</span><strong>${fmtCount(cancelled.length)}</strong></div><div class="dash-currency"><span>Tasa de confirmación</span><strong>${q.length?(confirmed.length/q.length*100).toFixed(1)+'%':'—'}</strong></div>`;
+  $('dashboardCustomers').innerHTML=`<div class="dash-currency"><span>Clientes registrados en el periodo</span><strong>${fmtCount(c.length)}</strong></div><div class="dash-currency"><span>Clientes activos (total CRM)</span><strong>${fmtCount(dashboardCache.clients.filter(x=>x.status==='active').length)}</strong></div><div class="dash-currency"><span>Reservas confirmadas registradas</span><strong>${fmtCount(r.length)}</strong></div><div class="dash-currency"><span>Pagos a proveedores</span><strong>${currencyCompact(paidBy)}</strong></div><div class="dash-currency"><span>Pendiente de entregar a proveedores</span><strong>${currencyCompact(pendingBy)}</strong></div>`;
+  $('dashboardUpdated').textContent='Actualizado: '+new Date().toLocaleString('es-PE');
+}
+$('dashboardRefresh').onclick=loadDashboard;
+$('dashboardPeriod').onchange=renderDashboard;
 
 async function initialize(){
   try{
