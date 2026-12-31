@@ -87,6 +87,16 @@ body{background:#fff}
 .layout{display:block}
 .panel{border:0;padding:0}
 }
+
+.crm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+.crm-card{background:#f7f8fa;border:1px solid var(--line);border-radius:11px;padding:13px}
+.crm-card b{display:block;font-size:23px;color:var(--navy)}.crm-card span{font-size:12px;color:var(--muted)}
+.crm-detail{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:16px;background:#fbfcfd}
+.crm-detail h3{margin:0 0 8px;color:var(--navy)}
+.crm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.crm-pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf1f6;color:var(--navy);font-size:11px;font-weight:700}
+@media(max-width:700px){.crm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -129,6 +139,7 @@ body{background:#fff}
     <nav class="nav no-print">
       <button class="active" data-page="new">＋ Nueva cotización</button>
       <button data-page="history">▤ Historial</button>
+      <button data-page="crm">♙ CRM clientes</button>
       <button data-page="reservations">✈ Confirmaciones</button>
       <button data-page="liquidations">▤ Liquidaciones</button>
       <button id="financeNav" data-page="finance" class="hidden">▣ Control financiero</button>
@@ -359,6 +370,52 @@ Vuelo LA2319 · Lima (LIM) – Arequipa (AQP) · 19:50 – 21:20"></textarea></d
         </div>
         <div class="actions"><button type="button" class="secondary" id="financeRefresh">Actualizar</button><button type="button" class="secondary" id="financeExport">Exportar CSV</button></div>
         <div id="financeHistory"></div>
+      </section>
+
+
+      <section id="page-crm" class="hidden">
+        <h2>CRM de clientes y pasajeros</h2>
+        <p class="sub">Expediente comercial centralizado de STALYN TRAVEL. Registra clientes, viajeros, preferencias y seguimiento.</p>
+        <div class="crm-cards">
+          <div class="crm-card"><b id="crmTotal">0</b><span>Clientes registrados</span></div>
+          <div class="crm-card"><b id="crmActive">0</b><span>Clientes activos</span></div>
+          <div class="crm-card"><b id="crmRepeat">0</b><span>Clientes recurrentes*</span></div>
+          <div class="crm-card"><b id="crmBirthdays">0</b><span>Cumpleaños este mes</span></div>
+        </div>
+        <div class="filters">
+          <div class="field"><label>Buscar cliente</label><input id="crmSearch" placeholder="Nombre, documento, teléfono o correo"></div>
+          <div class="field"><label>Estado</label><select id="crmStatusFilter"><option value="">Todos</option><option value="active">Activo</option><option value="inactive">Inactivo</option></select></div>
+          <div class="field"><label>Fidelización</label><select id="crmTierFilter"><option value="">Todas</option><option>Regular</option><option>Gold</option><option>Platino</option><option>Black</option></select></div>
+          <div class="field"><label>Tipo de cliente</label><select id="crmTypeFilter"><option value="">Todos</option><option value="person">Persona</option><option value="company">Empresa</option></select></div>
+        </div>
+        <div class="actions"><button class="primary" type="button" id="crmNewBtn">＋ Nuevo cliente</button><button class="secondary" type="button" id="crmRefresh">Actualizar</button><button class="secondary" type="button" id="crmExport">Exportar CSV</button></div>
+        <div id="crmMessage" class="notice hidden"></div>
+        <form id="crmForm" class="hidden" style="margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:16px">
+          <h3 id="crmFormTitle">Registrar cliente</h3>
+          <input type="hidden" name="id" id="crmId">
+          <div class="grid">
+            <div class="field"><label>Tipo de cliente *</label><select name="client_type" id="crmClientType"><option value="person">Persona</option><option value="company">Empresa</option></select></div>
+            <div class="field"><label>Nombre completo / Razón social *</label><input name="full_name" id="crmFullName" required maxlength="160"></div>
+            <div class="field"><label>Tipo de documento</label><select name="document_type" id="crmDocumentType"><option value="">No especificado</option><option>DNI</option><option>Pasaporte</option><option>CE</option><option>RUC</option><option>Otro</option></select></div>
+            <div class="field"><label>Número de documento</label><input name="document_number" id="crmDocumentNumber" maxlength="40"></div>
+            <div class="field"><label>Fecha de nacimiento</label><input name="birth_date" id="crmBirthDate" type="date"></div>
+            <div class="field"><label>Nacionalidad</label><input name="nationality" id="crmNationality" placeholder="Peruana"></div>
+            <div class="field"><label>Teléfono</label><input name="phone" id="crmPhone" type="tel"></div>
+            <div class="field"><label>WhatsApp</label><input name="whatsapp" id="crmWhatsapp" type="tel" placeholder="Con código de país"></div>
+            <div class="field"><label>Correo electrónico</label><input name="email" id="crmEmail" type="email"></div>
+            <div class="field"><label>Ciudad</label><input name="city" id="crmCity"></div>
+            <div class="field"><label>País</label><input name="country" id="crmCountry" value="Perú"></div>
+            <div class="field"><label>Canal preferido</label><select name="preferred_channel" id="crmChannel"><option>WhatsApp</option><option>Teléfono</option><option>Correo electrónico</option><option>Otro</option></select></div>
+            <div class="field"><label>Fidelización</label><select name="loyalty_tier" id="crmTier"><option>Regular</option><option>Gold</option><option>Platino</option><option>Black</option></select></div>
+            <div class="field"><label>Estado</label><select name="status" id="crmStatus"><option value="active">Activo</option><option value="inactive">Inactivo</option></select></div>
+            <div class="field full"><label>Preferencias de viaje</label><textarea name="travel_preferences" id="crmPreferences" placeholder="Destinos, aerolíneas, asiento, equipaje, hoteles..." maxlength="2000"></textarea></div>
+            <div class="field full"><label>Observaciones internas</label><textarea name="notes" id="crmNotes" maxlength="3000"></textarea></div>
+          </div>
+          <div class="actions"><button class="primary" id="crmSaveBtn">Guardar cliente</button><button type="button" class="secondary" id="crmCancelBtn">Cancelar</button></div>
+        </form>
+        <div id="crmList" class="tablewrap"><p class="muted">Cargando clientes...</p></div>
+        <div id="crmDetail" class="crm-detail hidden"></div>
+        <p class="help">* La recurrencia se calculará a partir de los viajes vinculados cuando integremos el CRM con las reservas. Los documentos personales deben guardarse solo cuando sean necesarios y con acceso restringido.</p>
       </section>
 
       <section id="page-users" class="hidden">
@@ -682,8 +739,9 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['new','history','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='history')loadHistory();
+    if(b.dataset.page==='crm')loadCRM();
     if(b.dataset.page==='reservations')loadReservations();
     if(b.dataset.page==='liquidations')loadLiquidations();
     if(b.dataset.page==='finance')loadFinance();
@@ -1150,7 +1208,17 @@ async function registerProviderPayment(id){
 function printLiquidation(r,payments){
   const esc=escapeHtml,cur=r.currency||'PEN',logo='/logo-stalyn-viajes.jpg';
   const rows=[['Boleto / gasto por cuenta de tercero',r.support_document||r.ticket_number||'—',r.third_party_amount],['Cargo por servicio / gestión de agencia','Servicio de agencia',r.agency_fee]];
-  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Liquidación ${esc(r.document_number)}</title><style>body{font:13px Arial,sans-serif;color:#243247;margin:28px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #10243d;padding-bottom:12px}header img{width:150px;height:auto;object-fit:contain}h1{font-size:20px;color:#10243d;text-align:right;margin:0}.meta,.twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}.card{border:1px solid #d9e0e8;padding:12px}.label{color:#64748b;font-size:11px;text-transform:uppercase}.value{font-weight:bold;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#10243d;color:#fff}td,th{padding:10px;border:1px solid #d5dce5;text-align:left}td.num{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold;background:#eef2f7;padding:13px}.note{margin-top:28px;padding:12px;background:#f3f6fa;color:#526174;font-size:10px}@media print{body{margin:12mm}}</style></head><body><header><img src="${logo}" onerror="this.style.display='none'"><h1>LIQUIDACIÓN DE COBRANZA<br><small>${esc(r.document_number||'')}</small></h1></header><div class="meta"><div><b>STALYN TRAVEL E.I.R.L.</b><br>RUC: 20616947274<br>ventas@stalyntravel.com</div><div style="text-align:right">Fecha de emisión: <b>${esc(r.issue_date)}</b><br>Moneda: <b>${esc(cur)}</b><br>${r.exchange_rate?'Tipo de cambio: '+esc(r.exchange_rate):''}</div></div><div class="twocol"><div class="card"><div class="label">Datos del cliente / pagador</div><div class="value">${esc(r.customer_name)}</div>DNI / RUC: ${esc(r.customer_document||'—')}<br>Pasajero(s): ${esc(r.passengers||'—')}<br>Contacto: ${esc(r.contact||'—')}</div><div class="card"><div class="label">Datos del servicio</div><div class="value">${esc(r.service_name||'—')}</div>Ruta / descripción: ${esc(r.route_description||'—')}<br>PNR: ${esc(r.booking_code||'—')}<br>E-ticket: ${esc(r.ticket_number||'—')}<br>Proveedor: ${esc(r.provider_name||'—')}</div></div><table><thead><tr><th>Ítem</th><th>Descripción del concepto</th><th>Documento de sustento</th><th>Cant.</th><th>Importe ${esc(cur)}</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>1</td><td class="num">${fmtAmount(x[2],cur)}</td></tr>`).join('')}</tbody></table><p class="total">TOTAL COBRADO: ${fmtAmount(r.total_collected,cur)}</p><p><b>Forma de pago:</b> ${esc(r.payment_method||'—')} &nbsp; <b>Cuenta:</b> ${esc(r.receiving_account||'—')} &nbsp; <b>N.º operación:</b> ${esc(r.collection_operation||'—')}</p><p><b>Observaciones:</b> ${esc(r.notes||'—')}</p><div class="note">Documento de control y cobranza emitido por STALYN TRAVEL E.I.R.L. No constituye comprobante de pago ni sustituye los documentos emitidos por los proveedores. La clasificación tributaria de los conceptos debe ser validada por el contador de la empresa.</div><script>window.onload=()=>window.print()<\/script></body></html>`;
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Liquidación ${esc(r.document_number)}</title><style>body{font:13px Arial,sans-serif;color:#243247;margin:28px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #10243d;padding-bottom:12px}header img{width:150px;height:auto;object-fit:contain}h1{font-size:20px;color:#10243d;text-align:right;margin:0}.meta,.twocol{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}.card{border:1px solid #d9e0e8;padding:12px}.label{color:#64748b;font-size:11px;text-transform:uppercase}.value{font-weight:bold;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:20px}th{background:#10243d;color:#fff}td,th{padding:10px;border:1px solid #d5dce5;text-align:left}td.num{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold;background:#eef2f7;padding:13px}.note{margin-top:28px;padding:12px;background:#f3f6fa;color:#526174;font-size:10px}@media print{body{margin:12mm}}
+.crm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+.crm-card{background:#f7f8fa;border:1px solid var(--line);border-radius:11px;padding:13px}
+.crm-card b{display:block;font-size:23px;color:var(--navy)}.crm-card span{font-size:12px;color:var(--muted)}
+.crm-detail{margin-top:18px;border:1px solid var(--line);border-radius:12px;padding:16px;background:#fbfcfd}
+.crm-detail h3{margin:0 0 8px;color:var(--navy)}
+.crm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.crm-pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf1f6;color:var(--navy);font-size:11px;font-weight:700}
+@media(max-width:700px){.crm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+</style></head><body><header><img src="${logo}" onerror="this.style.display='none'"><h1>LIQUIDACIÓN DE COBRANZA<br><small>${esc(r.document_number||'')}</small></h1></header><div class="meta"><div><b>STALYN TRAVEL E.I.R.L.</b><br>RUC: 20616947274<br>ventas@stalyntravel.com</div><div style="text-align:right">Fecha de emisión: <b>${esc(r.issue_date)}</b><br>Moneda: <b>${esc(cur)}</b><br>${r.exchange_rate?'Tipo de cambio: '+esc(r.exchange_rate):''}</div></div><div class="twocol"><div class="card"><div class="label">Datos del cliente / pagador</div><div class="value">${esc(r.customer_name)}</div>DNI / RUC: ${esc(r.customer_document||'—')}<br>Pasajero(s): ${esc(r.passengers||'—')}<br>Contacto: ${esc(r.contact||'—')}</div><div class="card"><div class="label">Datos del servicio</div><div class="value">${esc(r.service_name||'—')}</div>Ruta / descripción: ${esc(r.route_description||'—')}<br>PNR: ${esc(r.booking_code||'—')}<br>E-ticket: ${esc(r.ticket_number||'—')}<br>Proveedor: ${esc(r.provider_name||'—')}</div></div><table><thead><tr><th>Ítem</th><th>Descripción del concepto</th><th>Documento de sustento</th><th>Cant.</th><th>Importe ${esc(cur)}</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>1</td><td class="num">${fmtAmount(x[2],cur)}</td></tr>`).join('')}</tbody></table><p class="total">TOTAL COBRADO: ${fmtAmount(r.total_collected,cur)}</p><p><b>Forma de pago:</b> ${esc(r.payment_method||'—')} &nbsp; <b>Cuenta:</b> ${esc(r.receiving_account||'—')} &nbsp; <b>N.º operación:</b> ${esc(r.collection_operation||'—')}</p><p><b>Observaciones:</b> ${esc(r.notes||'—')}</p><div class="note">Documento de control y cobranza emitido por STALYN TRAVEL E.I.R.L. No constituye comprobante de pago ni sustituye los documentos emitidos por los proveedores. La clasificación tributaria de los conceptos debe ser validada por el contador de la empresa.</div><script>window.onload=()=>window.print()<\/script></body></html>`;
   const w=window.open('','_blank');if(!w){alert('Permite las ventanas emergentes para generar el PDF.');return;}w.document.write(html);w.document.close();
 }
 $('refreshLiquidations').onclick=loadLiquidations;
@@ -1387,6 +1455,89 @@ $('financeExport').onclick=()=>{
 };
 $('financeDate').value=FINANCE_START_DATE;
 $('financeMonth').value=FINANCE_START_DATE.slice(0,7);
+
+
+// CRM STALYN TRAVEL
+let crmClients=[];
+let crmSelectedId=null;
+function crmVal(id){return $(id).value.trim();}
+function crmTierBadge(t){return `<span class="crm-pill">${escapeHtml(t||'Regular')}</span>`;}
+function crmResetForm(){
+  $('crmForm').reset();$('crmId').value='';$('crmCountry').value='Perú';$('crmFormTitle').textContent='Registrar cliente';$('crmForm').classList.add('hidden');
+}
+async function loadCRM(){
+  if(!supabase||!currentUser)return;
+  $('crmList').innerHTML='<p class="muted">Cargando clientes...</p>';
+  const {data,error}=await supabase.from('crm_clients').select('*').order('created_at',{ascending:false}).limit(1000);
+  if(error){show($('crmMessage'),'No se pudo cargar el CRM. Ejecuta primero el SQL de instalación. Detalle: '+error.message,'error');$('crmList').innerHTML='';return;}
+  crmClients=data||[];
+  $('crmTotal').textContent=crmClients.length;
+  $('crmActive').textContent=crmClients.filter(c=>c.status==='active').length;
+  const month=new Date().getMonth()+1;
+  $('crmBirthdays').textContent=crmClients.filter(c=>c.birth_date&&Number(c.birth_date.slice(5,7))===month).length;
+  $('crmRepeat').textContent='—';
+  renderCRM();
+  if(crmSelectedId&&crmClients.some(c=>c.id===crmSelectedId))await openCRMClient(crmSelectedId);
+  else {$('crmDetail').classList.add('hidden');crmSelectedId=null;}
+}
+function renderCRM(){
+  const q=crmVal('crmSearch').toLowerCase(),status=$('crmStatusFilter').value,tier=$('crmTierFilter').value,type=$('crmTypeFilter').value;
+  const rows=crmClients.filter(c=>(!q||[c.full_name,c.document_number,c.phone,c.whatsapp,c.email].join(' ').toLowerCase().includes(q))&&(!status||c.status===status)&&(!tier||(c.loyalty_tier||'Regular')===tier)&&(!type||c.client_type===type));
+  if(!rows.length){$('crmList').innerHTML='<p class="muted">No hay clientes que coincidan. Puedes registrar uno nuevo.</p>';return;}
+  $('crmList').innerHTML=`<table><thead><tr><th>Cliente</th><th>Documento</th><th>Contacto</th><th>Fidelización</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${rows.map(c=>`<tr><td><b>${escapeHtml(c.full_name)}</b><br><span class="muted">${c.client_type==='company'?'Empresa':'Persona'}</span></td><td>${escapeHtml([c.document_type,c.document_number].filter(Boolean).join(' · ')||'—')}</td><td>${escapeHtml(c.whatsapp||c.phone||'—')}<br>${escapeHtml(c.email||'')}</td><td>${crmTierBadge(c.loyalty_tier)}</td><td><span class="status ${c.status==='active'?'status-confirmada':'status-cancelada'}">${c.status==='active'?'Activo':'Inactivo'}</span></td><td><div class="crm-actions"><button class="smallbtn" data-crm-open="${c.id}">Ver ficha</button><button class="smallbtn" data-crm-edit="${c.id}">Editar</button></div></td></tr>`).join('')}</tbody></table>`;
+  document.querySelectorAll('[data-crm-open]').forEach(b=>b.onclick=()=>openCRMClient(b.dataset.crmOpen));
+  document.querySelectorAll('[data-crm-edit]').forEach(b=>b.onclick=()=>editCRMClient(b.dataset.crmEdit));
+}
+function editCRMClient(id){
+  const c=crmClients.find(x=>x.id===id);if(!c)return;
+  crmSelectedId=id;$('crmId').value=c.id;
+  const map={client_type:'crmClientType',full_name:'crmFullName',document_type:'crmDocumentType',document_number:'crmDocumentNumber',birth_date:'crmBirthDate',nationality:'crmNationality',phone:'crmPhone',whatsapp:'crmWhatsapp',email:'crmEmail',city:'crmCity',country:'crmCountry',preferred_channel:'crmChannel',loyalty_tier:'crmTier',status:'crmStatus',travel_preferences:'crmPreferences',notes:'crmNotes'};
+  Object.entries(map).forEach(([k,id])=>$(id).value=c[k]??'');
+  $('crmFormTitle').textContent='Editar cliente';$('crmForm').classList.remove('hidden');$('crmForm').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function openCRMClient(id){
+  const c=crmClients.find(x=>x.id===id);if(!c)return;crmSelectedId=id;
+  const [pr,ir]=await Promise.all([supabase.from('crm_passengers').select('*').eq('client_id',id).order('created_at',{ascending:false}),supabase.from('crm_interactions').select('*').eq('client_id',id).order('occurred_at',{ascending:false}).limit(50)]);
+  if(pr.error||ir.error){show($('crmMessage'),'No se pudo abrir la ficha: '+(pr.error?.message||ir.error?.message),'error');return;}
+  const passengers=pr.data||[],items=ir.data||[];
+  $('crmDetail').innerHTML=`<div class="row" style="justify-content:space-between"><div><h3>${escapeHtml(c.full_name)}</h3><span class="muted">Expediente del cliente · ${escapeHtml(c.email||c.phone||'Sin contacto')}</span></div><div class="crm-actions"><button class="smallbtn" id="crmDetailEdit">Editar ficha</button><button class="smallbtn danger" id="crmDelete">Eliminar</button></div></div><div class="grid" style="margin-top:12px"><div><b>Documento:</b> ${escapeHtml([c.document_type,c.document_number].filter(Boolean).join(' · ')||'—')}</div><div><b>Ubicación:</b> ${escapeHtml([c.city,c.country].filter(Boolean).join(', ')||'—')}</div><div><b>WhatsApp:</b> ${escapeHtml(c.whatsapp||'—')}</div><div><b>Canal preferido:</b> ${escapeHtml(c.preferred_channel||'—')}</div><div><b>Fidelización:</b> ${crmTierBadge(c.loyalty_tier)}</div><div><b>Estado:</b> ${c.status==='active'?'Activo':'Inactivo'}</div></div><p><b>Preferencias:</b> ${escapeHtml(c.travel_preferences||'Sin registrar')}</p><p><b>Observaciones:</b> ${escapeHtml(c.notes||'Sin observaciones')}</p><hr><h3>Pasajeros asociados (${passengers.length})</h3><form id="crmPassengerForm"><div class="grid"><div class="field"><label>Nombre completo *</label><input name="full_name" required maxlength="160"></div><div class="field"><label>Documento</label><input name="document_number" maxlength="40"></div><div class="field"><label>Fecha de nacimiento</label><input name="birth_date" type="date"></div><div class="field"><label>Relación con el cliente</label><input name="relationship" placeholder="Titular, hijo, familiar..."></div></div><div class="actions"><button class="secondary">＋ Añadir pasajero</button></div></form>${passengers.length?`<div class="tablewrap"><table><thead><tr><th>Pasajero</th><th>Documento</th><th>Nacimiento</th><th>Relación</th></tr></thead><tbody>${passengers.map(x=>`<tr><td>${escapeHtml(x.full_name)}</td><td>${escapeHtml(x.document_number||'—')}</td><td>${escapeHtml(x.birth_date||'—')}</td><td>${escapeHtml(x.relationship||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aún no hay pasajeros asociados.</p>'}<hr><h3>Seguimiento comercial</h3><form id="crmInteractionForm"><div class="grid"><div class="field"><label>Tipo de contacto</label><select name="interaction_type"><option>WhatsApp</option><option>Llamada</option><option>Correo</option><option>Reunión</option><option>Compra</option><option>Incidencia</option><option>Otro</option></select></div><div class="field"><label>Asunto *</label><input name="subject" required maxlength="160" placeholder="Ej. Consulta de vuelos a Lima"></div><div class="field full"><label>Detalle</label><textarea name="detail" maxlength="2000"></textarea></div></div><div class="actions"><button class="secondary">＋ Registrar seguimiento</button></div></form>${items.length?items.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><b>${escapeHtml(x.subject)}</b> <span class="crm-pill">${escapeHtml(x.interaction_type)}</span><div class="muted">${escapeHtml(new Date(x.occurred_at).toLocaleString('es-PE'))}</div><div>${escapeHtml(x.detail||'')}</div></div>`).join(''):'<p class="muted">No hay seguimientos registrados.</p>'}`;
+  $('crmDetail').classList.remove('hidden');
+  $('crmDetailEdit').onclick=()=>editCRMClient(id);
+  $('crmDelete').onclick=()=>deleteCRMClient(id);
+  $('crmPassengerForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const {error}=await supabase.from('crm_passengers').insert({...v,client_id:id,created_by:currentUser.id});if(error){show($('crmMessage'),'No se pudo guardar el pasajero: '+error.message,'error');return;}await openCRMClient(id);show($('crmMessage'),'Pasajero asociado correctamente.','ok');};
+  $('crmInteractionForm').onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const {error}=await supabase.from('crm_interactions').insert({...v,client_id:id,created_by:currentUser.id});if(error){show($('crmMessage'),'No se pudo guardar el seguimiento: '+error.message,'error');return;}await openCRMClient(id);show($('crmMessage'),'Seguimiento registrado correctamente.','ok');};
+}
+async function deleteCRMClient(id){
+  const c=crmClients.find(x=>x.id===id);if(!c||!confirm(`¿Eliminar el expediente de ${c.full_name}? También se eliminarán sus pasajeros y seguimientos asociados. Esta acción no se puede deshacer.`))return;
+  const {error}=await supabase.from('crm_clients').delete().eq('id',id);
+  if(error){show($('crmMessage'),'No se pudo eliminar: '+error.message,'error');return;}
+  crmSelectedId=null;$('crmDetail').classList.add('hidden');await loadCRM();show($('crmMessage'),'Cliente eliminado.','ok');
+}
+$('crmNewBtn').onclick=()=>{crmResetForm();$('crmForm').classList.remove('hidden');$('crmForm').scrollIntoView({behavior:'smooth',block:'start'});};
+$('crmCancelBtn').onclick=crmResetForm;
+$('crmRefresh').onclick=loadCRM;
+['crmSearch','crmStatusFilter','crmTierFilter','crmTypeFilter'].forEach(id=>{$(id).addEventListener('input',renderCRM);$(id).addEventListener('change',renderCRM);});
+$('crmForm').onsubmit=async e=>{
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const id=v.id;delete v.id;
+  v.full_name=v.full_name.trim();if(!id)v.created_by=currentUser.id;
+  if(v.email)v.email=v.email.trim().toLowerCase();
+  if(v.document_number)v.document_number=v.document_number.trim();
+  const btn=$('crmSaveBtn');btn.disabled=true;
+  try{
+    let result;
+    if(id)result=await supabase.from('crm_clients').update(v).eq('id',id).select().single();
+    else result=await supabase.from('crm_clients').insert(v).select().single();
+    if(result.error)throw result.error;
+    crmSelectedId=result.data.id;crmResetForm();await loadCRM();await openCRMClient(crmSelectedId);show($('crmMessage'),id?'Cliente actualizado correctamente.':'Cliente registrado correctamente.','ok');
+  }catch(err){show($('crmMessage'),'No se pudo guardar el cliente: '+err.message,'error');}
+  finally{btn.disabled=false;}
+};
+$('crmExport').onclick=()=>{
+  const cols=['full_name','client_type','document_type','document_number','birth_date','nationality','phone','whatsapp','email','city','country','loyalty_tier','status','created_at'];
+  const csv=[cols.join(';'),...crmClients.map(c=>cols.map(k=>'"'+String(c[k]??'').replace(/"/g,'""')+'"').join(';'))].join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='stalyn-travel-clientes.csv';a.click();URL.revokeObjectURL(a.href);
+};
+
 
 async function initialize(){
   try{
