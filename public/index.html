@@ -1706,7 +1706,7 @@ function dashBars(items,labelKey,valueKey,formatter){
   const max=Math.max(1,...items.map(x=>Number(x[valueKey])||0));
   return items.map(x=>`<div class="dash-bar-row"><span title="${escapeHtml(x[labelKey])}">${escapeHtml(x[labelKey])}</span><div class="dash-bar-track"><div class="dash-bar" style="width:${Math.max(1,(Number(x[valueKey])||0)/max*100)}%"></div></div><b>${formatter?formatter(x[valueKey]):x[valueKey]}</b></div>`).join('');
 }
-async async function loadDashboard(){
+async function loadDashboard(){
   if(!currentUser||!supabase)return;
   $('dashboardMessage').classList.add('hidden');
   $('dashboardKpis').innerHTML='<div class="dash-empty">Actualizando indicadores…</div>';
@@ -1898,7 +1898,7 @@ function renderAlerts(){
   $('alertsUpdated').textContent='Actualizado: '+nowLabel();
 }
 function nowLabel(){return new Date().toLocaleString('es-PE');}
-async async function loadAlerts(){
+async function loadAlerts(){
   if(!currentUser||!supabase)return;
   await loadDashboard();
   renderAlerts();
