@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10243d">
-<title>Intranet | STALYN TRAVEL</title>
+<title>Cotizador | STALYN TRAVEL</title>
 <style>
 :root{--navy:#10243d;--gold:#d6b978;--ink:#1d2938;--muted:#6b7788;--line:#e4e8ee;--bg:#f4f6f9}
 *{box-sizing:border-box}
@@ -609,7 +609,8 @@ async function enterApp(){
     ?'Consulta las cotizaciones de todo el equipo.'
     :'Consulta tus cotizaciones guardadas.';
   if(!profileNames[user.id])profileNames[user.id]=profile.full_name||user.email||'Mi usuario';
-  await loadDashboard();
+  try{ await loadDashboard(); }
+  catch(err){ show($('dashboardMessage'),'La sesión se inició, pero no se pudieron cargar los indicadores: '+err.message,'error'); }
 }
 
 async function loadHistory(){
@@ -815,7 +816,7 @@ $('logoutBtn').onclick=async()=>{
 document.querySelectorAll('[data-page]').forEach(b=>{
   b.onclick=()=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
-    ['dashboard','new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
+    ['dashboard','alerts','new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='dashboard')loadDashboard();
     if(b.dataset.page==='alerts')loadAlerts();
     if(b.dataset.page==='history')loadHistory();
