@@ -104,6 +104,23 @@ body{background:#fff}
 .dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.dash-card{border:1px solid var(--line);border-radius:13px;padding:16px;background:#fff;min-width:0}.dash-card h3{margin:0 0 5px;color:var(--navy);font-size:16px}.dash-card .muted{margin-bottom:12px}.dash-bar-row{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:9px;align-items:center;margin:12px 0;font-size:12px}.dash-bar-track{height:9px;background:#edf1f6;border-radius:20px;overflow:hidden}.dash-bar{height:100%;background:var(--gold);border-radius:20px;min-width:2px}.dash-bar-row b{font-size:12px;color:var(--navy);white-space:nowrap}.dash-currency{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.dash-currency:last-child{border:0}.dash-note{font-size:12px;color:var(--muted);margin-top:14px}.dash-empty{padding:18px;text-align:center;color:var(--muted);background:#f8f9fb;border-radius:9px;font-size:13px}
 @media(max-width:900px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.dash-grid{grid-template-columns:1fr}.dash-kpi strong{font-size:20px}.dash-bar-row{grid-template-columns:90px 1fr auto}}
 
+
+.nav-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#d6b978;color:#10243d;font-size:11px;font-weight:800}
+.alert-list{display:grid;gap:10px;margin-top:16px}
+.alert-card{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.alert-card .alert-icon{width:36px;height:36px;flex:0 0 36px;border-radius:10px;display:grid;place-items:center;background:#f3f0e8;color:#10243d;font-size:18px}
+.alert-card .alert-body{flex:1;min-width:0}
+.alert-card h3{font-size:14px;margin:0 0 4px;color:var(--navy)}
+.alert-card p{font-size:13px;margin:0;color:var(--muted);line-height:1.45}
+.alert-card .alert-meta{font-size:11px;color:var(--muted);margin-top:6px}
+.alert-card .alert-action{white-space:nowrap}
+.alert-priority{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:4px 7px;margin-bottom:6px;background:#f2eee5;color:#72551b}
+.alert-priority.high{background:#fce8e6;color:#a12b22}
+.alert-priority.medium{background:#fff3d7;color:#805b08}
+.alert-priority.low{background:#eaf2f8;color:#315c78}
+.alert-empty{padding:24px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted);background:#fff}
+@media(max-width:700px){.alert-card{flex-wrap:wrap}.alert-card .alert-action{margin-left:48px}}
+
 </style>
 </head>
 <body>
@@ -145,6 +162,7 @@ body{background:#fff}
   <div class="layout">
     <nav class="nav no-print">
       <button class="active" data-page="dashboard">▦ Dashboard gerencial</button>
+      <button data-page="alerts">♧ Centro de alertas <span id="alertNavCount" class="nav-count hidden">0</span></button>
       <button data-page="new">＋ Nueva cotización</button>
       <button data-page="history">▤ Historial</button>
       <button data-page="crm">♙ CRM clientes</button>
@@ -172,6 +190,28 @@ body{background:#fff}
           <div class="dash-card"><h3>Resumen de clientes y reservas</h3><p class="muted">Actividad registrada en el CRM y confirmaciones.</p><div id="dashboardCustomers"></div></div>
         </div>
         <p class="dash-note">Criterio de lectura: las cotizaciones no equivalen a ventas cobradas. Los ingresos de agencia se calculan con el campo “Servicio / comisión de agencia” de las liquidaciones. Los importes se muestran por moneda y no se convierten entre PEN, USD y COP. Los indicadores respetan los permisos de acceso de cada usuario.</p>
+      </section>
+
+      <section id="page-alerts" class="hidden">
+        <h2>Centro de alertas</h2>
+        <p class="sub">Seguimiento operativo de cotizaciones, vuelos, pagos a proveedores y clientes. Las alertas se calculan con los registros disponibles en Supabase.</p>
+        <div class="dash-toolbar no-print">
+          <span id="alertsUpdated" class="muted">Alertas del sistema</span>
+          <div class="row">
+            <select id="alertFilter" aria-label="Filtrar alertas">
+              <option value="all">Todas las alertas</option>
+              <option value="urgent">Prioridad alta</option>
+              <option value="followup">Seguimiento comercial</option>
+              <option value="flight">Próximos vuelos</option>
+              <option value="provider">Pagos a proveedores</option>
+              <option value="birthday">Cumpleaños</option>
+            </select>
+            <button type="button" id="alertsRefresh" class="secondary">↻ Actualizar alertas</button>
+          </div>
+        </div>
+        <div id="alertsSummary" class="dash-kpis"></div>
+        <div id="alertsList" class="alert-list"><div class="dash-empty">Cargando alertas…</div></div>
+        <p class="dash-note">Estas alertas aparecen dentro del sistema cuando inicias sesión o actualizas los datos. No envían mensajes de WhatsApp ni notificaciones fuera de la aplicación. Los vuelos se identifican a partir de cotizaciones marcadas como confirmadas con fecha de salida registrada.</p>
       </section>
 
       <section id="page-new">
@@ -777,6 +817,7 @@ document.querySelectorAll('[data-page]').forEach(b=>{
     document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('active',x===b));
     ['dashboard','new','history','crm','reservations','liquidations','finance','users'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==b.dataset.page));
     if(b.dataset.page==='dashboard')loadDashboard();
+    if(b.dataset.page==='alerts')loadAlerts();
     if(b.dataset.page==='history')loadHistory();
     if(b.dataset.page==='crm')loadCRM();
     if(b.dataset.page==='reservations'){loadReservations();loadCRM();}
@@ -1645,7 +1686,8 @@ $('crmExport').onclick=()=>{
 
 
 // --- Dashboard gerencial: usa los registros existentes; no requiere tablas nuevas. ---
-let dashboardCache={quotes:[],liquidations:[],reservations:[],clients:[],payments:[],profiles:[]};
+let dashboardCache={quotes:[],liquidations:[],reservations:[],clients:[],payments:[],profiles:[],interactions:[]};
+let currentAlerts=[];
 const dashDate=value=>value?new Date(value+'T00:00:00'):null;
 function dashPeriodStart(period){
   const now=new Date();
@@ -1668,16 +1710,17 @@ async function loadDashboard(){
   $('dashboardMessage').classList.add('hidden');
   $('dashboardKpis').innerHTML='<div class="dash-empty">Actualizando indicadores…</div>';
   const jobs=await Promise.all([
-    supabase.from('quotes').select('id,passenger,origin,destination,price,currency,status,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
+    supabase.from('quotes').select('id,passenger,origin,destination,departure_date,price,currency,status,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
     supabase.from('collection_liquidations').select('*').order('issue_date',{ascending:false}).limit(2000),
     supabase.from('reservations').select('id,passenger,airline,created_at,created_by,client_id').order('created_at',{ascending:false}).limit(2000),
-    supabase.from('crm_clients').select('id,full_name,status,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
+    supabase.from('crm_clients').select('id,full_name,status,birth_date,created_at,created_by').order('created_at',{ascending:false}).limit(2000),
     supabase.from('provider_payments').select('*').order('payment_date',{ascending:false}).limit(3000),
-    supabase.from('profiles').select('id,full_name').limit(500)
+    supabase.from('profiles').select('id,full_name').limit(500),
+    supabase.from('crm_interactions').select('client_id,occurred_at,created_at').order('occurred_at',{ascending:false}).limit(4000)
   ]);
-  const labels=['cotizaciones','liquidaciones','reservas','clientes','pagos a proveedores','perfiles'];
+  const labels=['cotizaciones','liquidaciones','reservas','clientes','pagos a proveedores','perfiles','seguimientos CRM'];
   const errors=[];jobs.forEach((r,i)=>{if(r.error)errors.push(labels[i]+': '+r.error.message);});
-  dashboardCache={quotes:jobs[0].data||[],liquidations:jobs[1].data||[],reservations:jobs[2].data||[],clients:jobs[3].data||[],payments:jobs[4].data||[],profiles:jobs[5].data||[]};
+  dashboardCache={quotes:jobs[0].data||[],liquidations:jobs[1].data||[],reservations:jobs[2].data||[],clients:jobs[3].data||[],payments:jobs[4].data||[],profiles:jobs[5].data||[],interactions:jobs[6].data||[]};
   dashboardCache.profiles.forEach(p=>{profileNames[p.id]=p.full_name||'Vendedor';});
   if(errors.length)show($('dashboardMessage'),'Algunos indicadores no pudieron cargarse: '+errors.join(' · ')+'. Revisa los permisos RLS y que las tablas estén instaladas.','error');
   renderDashboard();
@@ -1711,9 +1754,163 @@ function renderDashboard(){
   $('dashboardFunnel').innerHTML=`<div class="dash-currency"><span>Cotizaciones totales</span><strong>${fmtCount(q.length)}</strong></div><div class="dash-currency"><span>Confirmadas</span><strong>${fmtCount(confirmed.length)}</strong></div><div class="dash-currency"><span>Pendientes / otras</span><strong>${fmtCount(Math.max(0,pending))}</strong></div><div class="dash-currency"><span>Canceladas</span><strong>${fmtCount(cancelled.length)}</strong></div><div class="dash-currency"><span>Tasa de confirmación</span><strong>${q.length?(confirmed.length/q.length*100).toFixed(1)+'%':'—'}</strong></div>`;
   $('dashboardCustomers').innerHTML=`<div class="dash-currency"><span>Clientes registrados en el periodo</span><strong>${fmtCount(c.length)}</strong></div><div class="dash-currency"><span>Clientes activos (total CRM)</span><strong>${fmtCount(dashboardCache.clients.filter(x=>x.status==='active').length)}</strong></div><div class="dash-currency"><span>Reservas confirmadas registradas</span><strong>${fmtCount(r.length)}</strong></div><div class="dash-currency"><span>Pagos a proveedores</span><strong>${currencyCompact(paidBy)}</strong></div><div class="dash-currency"><span>Pendiente de entregar a proveedores</span><strong>${currencyCompact(pendingBy)}</strong></div>`;
   $('dashboardUpdated').textContent='Actualizado: '+new Date().toLocaleString('es-PE');
+  renderAlerts();
 }
 $('dashboardRefresh').onclick=loadDashboard;
 $('dashboardPeriod').onchange=renderDashboard;
+
+
+// --- Centro de alertas: avisos calculados a partir de las tablas ya existentes. ---
+function alertDate(value){
+  if(!value)return null;
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?null:d;
+}
+function alertDay(value){
+  if(!value)return null;
+  const d=new Date(value+'T12:00:00');
+  return Number.isNaN(d.getTime())?null:d;
+}
+function daysBetween(a,b){
+  return Math.floor((b.getTime()-a.getTime())/86400000);
+}
+function dateLabel(d){
+  return d?d.toLocaleDateString('es-PE',{day:'2-digit',month:'short',year:'numeric'}):'Fecha no disponible';
+}
+function makeAlert(type,priority,title,detail,meta,actionLabel,page,sortDate){
+  return {type,priority,title,detail,meta,actionLabel,page,sortDate:sortDate||new Date()};
+}
+function buildAlerts(){
+  const now=new Date();
+  const alerts=[];
+  const quoteRows=dashboardCache.quotes||[];
+  const liqRows=dashboardCache.liquidations||[];
+  const paymentRows=dashboardCache.payments||[];
+  const clients=dashboardCache.clients||[];
+  const interactions=dashboardCache.interactions||[];
+
+  // Cotizaciones pendientes de más de 48 horas: requieren contacto comercial.
+  quoteRows.forEach(q=>{
+    const status=String(q.status||'').toLowerCase();
+    if(status.includes('confirm')||status.includes('cancel'))return;
+    const created=alertDate(q.created_at);
+    if(!created)return;
+    const age=daysBetween(created,now);
+    if(age>=2){
+      alerts.push(makeAlert('followup',age>=7?'high':'medium','Cotización pendiente de seguimiento',
+        `${q.passenger||'Pasajero'} · ${q.origin||'Origen'} → ${q.destination||'Destino'}. Verifica si desea continuar con la compra.`,
+        `Registrada el ${dateLabel(created)} · ${age} día(s) sin actualizar.`,
+        'Abrir historial','history',created));
+    }
+  });
+
+  // Fechas de salida confirmadas próximas (solo si la cotización tiene estado confirmado).
+  quoteRows.forEach(q=>{
+    const status=String(q.status||'').toLowerCase();
+    if(!status.includes('confirm'))return;
+    const departure=alertDay(q.departure_date);
+    if(!departure)return;
+    const diff=daysBetween(new Date(now.getFullYear(),now.getMonth(),now.getDate()),departure);
+    if(diff>=0&&diff<=30){
+      alerts.push(makeAlert('flight',diff<=3?'high':diff<=7?'medium':'low','Próxima salida de pasajero',
+        `${q.passenger||'Pasajero'} · ${q.origin||'Origen'} → ${q.destination||'Destino'}. Revisa que tenga su confirmación y documentación.`,
+        diff===0?'Sale hoy.':`Salida: ${dateLabel(departure)} · En ${diff} día(s).`,
+        'Ver confirmaciones','reservations',departure));
+    }
+  });
+
+  // Saldo de fondos de terceros pendiente de entregar al proveedor.
+  liqRows.forEach(liq=>{
+    const paid=paymentRows.filter(p=>p.liquidation_id===liq.id).reduce((sum,p)=>sum+(Number(p.amount)||0),0);
+    const due=Math.max(0,(Number(liq.third_party_amount)||0)-paid);
+    if(due>0.009){
+      const created=alertDate(liq.issue_date||liq.created_at);
+      alerts.push(makeAlert('provider','high','Entrega pendiente a proveedor',
+        `${liq.customer_name||'Cliente'} · ${liq.provider_name||'Proveedor por asignar'} · Pendiente ${financeFmt(due,liq.currency||'PEN')}.`,
+        `Liquidación ${liq.document_number||String(liq.id||'').slice(0,8)} · ${created?dateLabel(created):'Fecha no disponible'}.`,
+        'Abrir liquidaciones','liquidations',created));
+    }
+  });
+
+  // Clientes sin interacción registrada en los últimos 14 días.
+  const latestByClient={};
+  interactions.forEach(i=>{
+    if(!i.client_id)return;
+    const d=alertDate(i.occurred_at||i.created_at);
+    if(d&&(!latestByClient[i.client_id]||d>latestByClient[i.client_id]))latestByClient[i.client_id]=d;
+  });
+  clients.filter(c=>c.status==='active').forEach(c=>{
+    const last=latestByClient[c.id]||alertDate(c.created_at);
+    if(!last)return;
+    const age=daysBetween(last,now);
+    if(age>=14){
+      alerts.push(makeAlert('followup',age>=30?'medium':'low','Cliente sin seguimiento reciente',
+        `${c.full_name||'Cliente'} no registra una interacción reciente. Puede ser una oportunidad para ofrecerle nuevos viajes.`,
+        `Último registro: ${dateLabel(last)} · ${age} día(s).`,
+        'Abrir CRM','crm',last));
+    }
+  });
+
+  // Cumpleaños en los próximos siete días (mes y día, sin exponer otros datos).
+  clients.filter(c=>c.status==='active'&&c.birth_date).forEach(c=>{
+    const birth=alertDay(c.birth_date);
+    if(!birth)return;
+    let next=new Date(now.getFullYear(),birth.getMonth(),birth.getDate(),12);
+    const today=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12);
+    if(next<today)next=new Date(now.getFullYear()+1,birth.getMonth(),birth.getDate(),12);
+    const diff=daysBetween(today,next);
+    if(diff<=7){
+      alerts.push(makeAlert('birthday',diff<=1?'medium':'low',diff===0?'Cumpleaños de cliente hoy':'Próximo cumpleaños de cliente',
+        `${c.full_name||'Cliente'} · oportunidad para saludarle y fortalecer la relación.`,
+        diff===0?'Hoy':`En ${diff} día(s) · ${dateLabel(next)}.`,
+        'Abrir CRM','crm',next));
+    }
+  });
+
+  return alerts.sort((a,b)=>{
+    const rank={high:0,medium:1,low:2};
+    return (rank[a.priority]-rank[b.priority])||(a.sortDate-b.sortDate);
+  });
+}
+function renderAlerts(){
+  if(!$('alertsList'))return;
+  currentAlerts=buildAlerts();
+  const high=currentAlerts.filter(a=>a.priority==='high').length;
+  const follow=currentAlerts.filter(a=>a.type==='followup').length;
+  const flights=currentAlerts.filter(a=>a.type==='flight').length;
+  const providers=currentAlerts.filter(a=>a.type==='provider').length;
+  $('alertNavCount').textContent=String(currentAlerts.length);
+  $('alertNavCount').classList.toggle('hidden',currentAlerts.length===0);
+  $('alertsSummary').innerHTML=
+    `<div class="dash-kpi"><span class="k-label">Alertas activas</span><strong>${currentAlerts.length}</strong><small>En todos los módulos</small></div>`+
+    `<div class="dash-kpi"><span class="k-label">Prioridad alta</span><strong>${high}</strong><small>Requieren atención</small></div>`+
+    `<div class="dash-kpi"><span class="k-label">Seguimientos</span><strong>${follow}</strong><small>Clientes y cotizaciones</small></div>`+
+    `<div class="dash-kpi"><span class="k-label">Vuelos próximos</span><strong>${flights}</strong><small>${providers} pagos a proveedores pendientes</small></div>`;
+  const filter=$('alertFilter')?.value||'all';
+  const visible=currentAlerts.filter(a=>filter==='all'?true:filter==='urgent'?a.priority==='high':a.type===filter);
+  if(!visible.length){
+    $('alertsList').innerHTML='<div class="alert-empty">No hay alertas para este filtro. ¡Todo al día!</div>';
+  }else{
+    const icons={followup:'☎',flight:'✈',provider:'$',birthday:'🎂'};
+    $('alertsList').innerHTML=visible.map((a,i)=>`<article class="alert-card"><div class="alert-icon">${icons[a.type]||'!'}</div><div class="alert-body"><span class="alert-priority ${a.priority}">${a.priority==='high'?'Prioridad alta':a.priority==='medium'?'Atención':'Recordatorio'}</span><h3>${escapeHtml(a.title)}</h3><p>${escapeHtml(a.detail)}</p><div class="alert-meta">${escapeHtml(a.meta)}</div></div><button class="secondary alert-action" type="button" data-alert-page="${escapeHtml(a.page)}">${escapeHtml(a.actionLabel)}</button></article>`).join('');
+  }
+  $('alertsUpdated').textContent='Actualizado: '+nowLabel();
+}
+function nowLabel(){return new Date().toLocaleString('es-PE');}
+async function loadAlerts(){
+  if(!currentUser||!supabase)return;
+  await loadDashboard();
+  renderAlerts();
+}
+$('alertsRefresh').onclick=loadAlerts;
+$('alertFilter').onchange=renderAlerts;
+$('alertsList').addEventListener('click',e=>{
+  const button=e.target.closest('[data-alert-page]');
+  if(!button)return;
+  const page=button.dataset.alertPage;
+  const nav=document.querySelector(`.nav button[data-page="${page}"]`);
+  if(nav)nav.click();
+});
 
 async function initialize(){
   try{
